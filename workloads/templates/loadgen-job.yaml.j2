@@ -1,0 +1,22 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ name }}
+  namespace: {{ namespace }}
+  labels: {nn.lab/kind: loadgen, nn.lab/run: "{{ run_id }}"}
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels: {nn.lab/kind: loadgen, nn.lab/run: "{{ run_id }}"}
+    spec:
+      restartPolicy: Never
+      # never on the node we are measuring
+      nodeSelector: {nn.lab/role: loadgen}
+      containers:
+        - name: loadgen
+          image: {{ image }}
+          args: {{ args | tojson }}
+          resources:
+            requests: {cpu: "{{ procs }}", memory: 512Mi}

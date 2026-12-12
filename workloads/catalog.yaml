@@ -1,0 +1,85 @@
+# Everything the collector knows how to run.
+#   targets    - latency-sensitive services we put under load and measure
+#   neighbours - tenants we place next to them
+#
+# "{registry}" is replaced with the value below (or NN_REGISTRY from the environment).
+# Set it to wherever you push the images, e.g. ghcr.io/<your-github-user>/nn
+registry: ghcr.io/CHANGE-ME/nn
+image_tag: "0.1"
+
+targets:
+  nginx:
+    image: nginx:1.27-alpine
+    port: 80
+    load: {mode: http, path: /}
+    resources: {cpu: "1", memory: 256Mi}
+  redis:
+    image: redis:7.2-alpine
+    port: 6379
+    load: {mode: redis}
+    resources: {cpu: "1", memory: 512Mi}
+  probe-cpu:
+    image: "{registry}/probe-app:{tag}"
+    env: {PROBE_MODE: cpu}
+    port: 8080
+    load: {mode: http, path: /work}
+    resources: {cpu: "1", memory: 512Mi}
+  probe-mem:
+    image: "{registry}/probe-app:{tag}"
+    env: {PROBE_MODE: mem}
+    port: 8080
+    load: {mode: http, path: /work}
+    resources: {cpu: "1", memory: 1Gi}
+  probe-io:
+    image: "{registry}/probe-app:{tag}"
+    env: {PROBE_MODE: io}
+    port: 8080
+    load: {mode: http, path: /work}
+    resources: {cpu: "1", memory: 512Mi}
+    scratch: true            # gets an emptyDir at /data (backed by the node's disk)
+  ml-infer:
+    image: "{registry}/ml-infer:{tag}"
+    port: 8080
+    load: {mode: http, path: /predict}
+    resources: {cpu: "1", memory: 1Gi}
+
+# For neighbours "{n}" is the intensity (number of workers / threads / streams).
+# Neighbours are Burstable: CPU request = cpu_request_per_unit * n (default 0.25),
+# no CPU limit, memory request = limit = memory_per_unit * n (default 256Mi).
+# So they ask for little and use a lot - the situation the default scheduler can't see.
+neighbours:
+  stress-cpu:
+    image: "{registry}/stress:{tag}"
+    command: [stress-ng, --cpu, "{n}"]
+    intensities: [1, 2, 4]
+  stress-cache:
+    image: "{registry}/stress:{tag}"
+    command: [stress-ng, --cache, "{n}"]
+    intensities: [1, 2, 4]
+  stress-stream:
+    image: "{registry}/stress:{tag}"
+    command: [stress-ng, --stream, "{n}"]
+    intensities: [1, 2, 4]
+  stress-vm:
+    image: "{registry}/stress:{tag}"
+    command: [stress-ng, --vm, "{n}", --vm-bytes, 512M]
+    intensities: [1, 2]
+    memory_per_unit: 640Mi
+  stress-hdd:
+    image: "{registry}/stress:{tag}"
+    command: [stress-ng, --hdd, "{n}", --hdd-bytes, 512M, --temp-path, /scratch]
+    intensities: [1, 2]
+    scratch: true
+  net-iperf:
+    image: "{registry}/stress:{tag}"
+    command: [iperf3, -c, "{iperf_server}", -t, "86400", -P, "{n}"]
+    intensities: [1, 4]
+    needs_iperf_server: true     # only one iperf neighbour per run (one server)
+  numpy-batch:
+    image: "{registry}/numpy-batch:{tag}"
+    args: [--threads, "{n}"]
+    intensities: [1, 2]
+
+loadgen:
+  image: "{registry}/loadgen:{tag}"
+  procs: 2

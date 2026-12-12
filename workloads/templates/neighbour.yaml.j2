@@ -1,0 +1,38 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ name }}
+  namespace: {{ namespace }}
+  labels:
+    app.kubernetes.io/name: {{ app }}
+    nn.lab/intensity: "{{ intensity }}"
+    nn.lab/kind: neighbour
+    nn.lab/run: "{{ run_id }}"
+    nn/workload: "{{ app }}@{{ intensity }}"
+spec:
+{%- if node_name %}
+  nodeName: {{ node_name }}
+{%- else %}
+  nodeSelector: {nn.lab/role: experiment}
+{%- endif %}
+  restartPolicy: Never
+  terminationGracePeriodSeconds: 1
+  containers:
+    - name: load
+      image: {{ image }}
+{%- if command %}
+      command: {{ command | tojson }}
+{%- endif %}
+{%- if args %}
+      args: {{ args | tojson }}
+{%- endif %}
+      # Burstable on purpose: small CPU request, no CPU limit. This is how a lot of
+      # batch work runs in real clusters, and it is exactly what the default
+      # scheduler can't see - it only adds up requests.
+      resources:
+        requests: {cpu: "{{ cpu }}", memory: {{ memory }}}
+        limits: {memory: {{ memory }}}
+{%- if scratch %}
+      volumeMounts: [{name: scratch, mountPath: /scratch}]
+  volumes: [{name: scratch, emptyDir: {}}]
+{%- endif %}
