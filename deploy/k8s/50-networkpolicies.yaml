@@ -1,0 +1,54 @@
+# Default deny in every namespace we own, then explicit allows.
+# (k3s ships an embedded NetworkPolicy controller, so these are enforced.)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: default-deny, namespace: nn-system}
+spec: {podSelector: {}, policyTypes: [Ingress]}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: default-deny, namespace: nn-lab}
+spec: {podSelector: {}, policyTypes: [Ingress]}
+---
+# ingress controller -> api and web
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-ingress-to-api-web, namespace: nn-system}
+spec:
+  podSelector: {matchExpressions: [{key: app, operator: In, values: [nn-api, nn-web]}]}
+  ingress:
+    - from: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}}]
+---
+# scheduler (kube-system) and api -> predictor
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-to-predictor, namespace: nn-system}
+spec:
+  podSelector: {matchLabels: {app: nn-predictor}}
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {component: nn-scheduler}}
+        - podSelector: {matchLabels: {app: nn-api}}
+      ports: [{port: 8000}]
+---
+# Prometheus -> /metrics of our services
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-prometheus, namespace: nn-system}
+spec:
+  podSelector: {}
+  ingress:
+    - from: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}}]
+      ports: [{port: 8000}]
+---
+# load generators (same namespace) -> targets, iperf server, and Prometheus scraping
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-load-to-targets, namespace: nn-lab}
+spec:
+  podSelector: {}
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: nn-lab}}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}

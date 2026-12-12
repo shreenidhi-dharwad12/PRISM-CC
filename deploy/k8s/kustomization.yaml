@@ -1,0 +1,21 @@
+# Applied by Argo CD (deploy/argocd/nn-app.yaml). CI updates the image tags below on every merge to main.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - 00-namespaces.yaml
+  - 10-config.yaml
+  - 20-rbac.yaml
+  - 30-api.yaml
+  - 31-worker.yaml
+  - 32-predictor.yaml
+  - 33-web.yaml
+  - 34-migrate-job.yaml
+  - 40-ingress.yaml
+  - 50-networkpolicies.yaml
+  - 60-scheduler.yaml
+  - 70-monitoring.yaml
+images:
+  - name: ghcr.io/change-me/nn-backend
+    newTag: latest
+  - name: ghcr.io/change-me/nn-web
+    newTag: latest

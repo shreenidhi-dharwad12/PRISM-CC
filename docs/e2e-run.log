@@ -1,0 +1,45 @@
+
+== login
+  PASS login as researcher@nn.local
+
+== fingerprint every workload (short probe)
+  PASS 21 workloads fingerprinted
+
+== experiment campaign
+  PASS experiment created with 966 planned runs
+  PASS 966 runs measured in 28 s
+  PASS live progress events received over WebSocket (966)
+
+== dataset
+  PASS dataset v2-20261207133341 with 966 rows at s3://nn-lab-local/datasets/v2-20261207133341/runs.parquet
+  PASS presigned S3 download works
+
+== train models A, B, C, D
+  PASS A Sensitivity-pressure (8 params): LOAO mae 0.137, spearman 0.85, pairwise 89.4%, coverage 88.2% (0.46 s)
+  PASS B LightGBM + conformal: LOAO mae 0.120, spearman 0.85, pairwise 89.5%, coverage 87.0% (2.2 s)
+  PASS C Deep Sets + GNN: LOAO mae 0.123, spearman 0.83, pairwise 89.8%, coverage 70.6% (49.32 s)
+  PASS D Gaussian process: LOAO mae 0.146, spearman 0.84, pairwise 88.4%, coverage 89.8% (55.91 s)
+  (all four trained in 61 s on two workers)
+  leaderboard (LOAO): C 0.898, B 0.895, A 0.894, A 0.894, C 0.893, B 0.892, D 0.884, D 0.884
+
+== activate the best model (C) - predictor hot-swaps it
+  PASS predictor serves the new model without restart
+
+== live scheduling through the extender
+  predicted for probe-mem: exp-1 mean 1.56 upper 1.63 score 7, exp-2 mean 3.00 upper 3.06 score 0
+  PASS pod probe-mem-23e63 placed on exp-1 with extender scores {'exp-1': 7, 'exp-2': 0}
+  PASS placement follows the prediction
+  PASS decision recorded: chosen exp-1, latency 3.8 ms
+  PASS outcome measured: slowdown 1.579 vs predicted upper 1.628
+  PASS decision events pushed to the dashboard
+
+== online A/B against the default scheduler
+  PASS default mean 1.737 / p95 2.671  vs  ours mean 1.592 / p95 2.396
+  improvement: mean 8.4%, p95 10.3%, SLO violations 75.6% -> 75.6%, better/same/worse 47/0/43, Wilcoxon p=0.01793695597656231
+  PASS overview: 362 decisions, p95 extender 4.028 ms, fallback rate 0.0
+
+== fail-open: stop the predictor, scheduling must continue
+  PASS pod redis-1095d still placed on exp-2 (extender ignored: ConnectError)
+  (restart the predictor with scripts/dev-up.sh)
+
+RESULT: ALL CHECKS PASSED

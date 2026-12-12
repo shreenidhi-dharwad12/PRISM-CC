@@ -1,0 +1,12 @@
+# The application itself (deploy/k8s). CI bumps image tags in deploy/k8s/kustomization.yaml on main;
+# Argo CD notices the commit and rolls out (pull-based: no cluster credentials in CI).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: {name: noisy-neighbour, namespace: argocd, annotations: {argocd.argoproj.io/sync-wave: "0"}}
+spec:
+  project: default
+  source: {repoURL: https://github.com/CHANGE-ME/noisy-neighbour-scheduler.git, targetRevision: main, path: deploy/k8s}
+  destination: {server: https://kubernetes.default.svc}
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    retry: {limit: 5, backoff: {duration: 10s, factor: 2, maxDuration: 3m}}

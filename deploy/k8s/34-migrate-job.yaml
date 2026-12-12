@@ -1,0 +1,26 @@
+# Runs database migrations and seeding before every sync (Argo CD PreSync hook),
+# so the API never starts against an old schema.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: nn-migrate
+  namespace: nn-system
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: nn-runner
+      nodeSelector: {nn.lab/role: control}
+      tolerations: [{key: nn.lab/control, operator: Exists, effect: NoSchedule}]
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: migrate
+          image: ghcr.io/change-me/nn-backend:latest
+          command: [sh, -c, "alembic upgrade head && python -m nncore.seed --backend kubernetes"]
+          envFrom: [{configMapRef: {name: nn-config}}, {secretRef: {name: nn-secrets}}]
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {memory: 256Mi}}

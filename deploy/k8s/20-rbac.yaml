@@ -1,0 +1,56 @@
+# Least privilege: one ServiceAccount per component.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: nn-api, namespace: nn-system}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: nn-runner, namespace: nn-system}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: nn-predictor, namespace: nn-system}
+---
+# API: launch background Jobs in nn-system (job launcher "k8s-job")
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: nn-api-jobs, namespace: nn-system}
+rules:
+  - {apiGroups: [batch], resources: [jobs], verbs: [create, get, list, watch]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: nn-api-jobs, namespace: nn-system}
+subjects: [{kind: ServiceAccount, name: nn-api, namespace: nn-system}]
+roleRef: {kind: Role, name: nn-api-jobs, apiGroup: rbac.authorization.k8s.io}
+---
+# Runner (worker pods): create and delete experiment workloads in nn-lab only
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: nn-lab-operator}
+rules:
+  - {apiGroups: [""], resources: [pods, pods/log, services, configmaps], verbs: [get, list, watch, create, delete, patch]}
+  - {apiGroups: [apps], resources: [deployments], verbs: [get, list, watch, create, delete, patch]}
+  - {apiGroups: [batch], resources: [jobs], verbs: [get, list, watch, create, delete]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: nn-runner-lab, namespace: nn-lab}
+subjects: [{kind: ServiceAccount, name: nn-runner, namespace: nn-system}, {kind: ServiceAccount, name: nn-api, namespace: nn-system}]
+roleRef: {kind: ClusterRole, name: nn-lab-operator, apiGroup: rbac.authorization.k8s.io}
+---
+# Read-only cluster view: nodes and pods (predictor, runner, API's /cluster/nodes)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: nn-cluster-reader}
+rules:
+  - {apiGroups: [""], resources: [nodes, pods], verbs: [get, list, watch]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: nn-cluster-reader}
+subjects:
+  - {kind: ServiceAccount, name: nn-predictor, namespace: nn-system}
+  - {kind: ServiceAccount, name: nn-runner, namespace: nn-system}
+  - {kind: ServiceAccount, name: nn-api, namespace: nn-system}
+roleRef: {kind: ClusterRole, name: nn-cluster-reader, apiGroup: rbac.authorization.k8s.io}

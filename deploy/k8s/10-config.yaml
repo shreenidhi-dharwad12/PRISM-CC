@@ -1,0 +1,19 @@
+# Non-secret configuration. Secrets (nn-secrets) are created by deploy/bootstrap.sh from
+# AWS SSM Parameter Store and are never committed; see secret.example.yaml for the keys.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nn-config
+  namespace: nn-system
+data:
+  NN_ENV: lab
+  NN_CLUSTER_BACKEND: kubernetes
+  NN_JOB_LAUNCHER: queue
+  NN_PREDICTOR_URL: http://nn-predictor.nn-system.svc.cluster.local:8000
+  NN_PROMETHEUS_URL: http://kps-prometheus.monitoring.svc.cluster.local:9090
+  NN_K8S_LAB_NAMESPACE: nn-lab
+  NN_K8S_SYSTEM_NAMESPACE: nn-system
+  NN_CORS_ORIGINS: https://nn.example.org
+  AWS_DEFAULT_REGION: us-east-1
+  NN_WORKER_IMAGE: ghcr.io/change-me/nn-backend:latest
+  NN_LOG_LEVEL: INFO

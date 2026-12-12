@@ -1,0 +1,14 @@
+# nn-system: control plane (API, workers, predictor, dashboard) - control node only
+# nn-lab:    target and neighbour pods - experiment nodes only
+# (load generators also run in nn-lab, pinned to the load-generator node)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: nn-system
+  labels: {pod-security.kubernetes.io/enforce: restricted, app.kubernetes.io/part-of: noisy-neighbour}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: nn-lab
+  labels: {pod-security.kubernetes.io/enforce: baseline, app.kubernetes.io/part-of: noisy-neighbour}

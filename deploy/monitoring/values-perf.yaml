@@ -1,0 +1,8 @@
+# Optional: hardware counters (cycles, instructions, cache misses) for the perf ablation.
+# Needs kernel.perf_event_paranoid <= 0 on the nodes (see cluster/k3s/check-node.sh).
+# Usually NOT available on managed clouds - that is the point of the ablation.
+prometheus-node-exporter:
+  extraArgs:
+    - --collector.pressure
+    - --collector.schedstat
+    - --collector.perf

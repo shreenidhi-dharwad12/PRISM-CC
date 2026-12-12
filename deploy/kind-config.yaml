@@ -1,0 +1,17 @@
+# Local development cluster. Every node here is a container on the same machine,
+# so they all share one set of CPU caches: fine for checking that the code works,
+# useless for measuring interference.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: nn-lab
+nodes:
+  - role: control-plane
+  - role: worker
+    labels:
+      nn.lab/role: loadgen
+  - role: worker
+    labels:
+      nn.lab/role: experiment
+  - role: worker
+    labels:
+      nn.lab/role: experiment

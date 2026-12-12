@@ -1,0 +1,59 @@
+# Values for prometheus-community/kube-prometheus-stack (installed by Argo CD, see argocd/monitoring-app.yaml).
+# Fixed names: the Prometheus service is "kps-prometheus" in namespace "monitoring".
+fullnameOverride: kps
+
+# k3s does not expose these control-plane endpoints the usual way
+kubeControllerManager: {enabled: false}
+kubeScheduler: {enabled: false}
+kubeEtcd: {enabled: false}
+kubeProxy: {enabled: false}
+
+# keep the monitoring stack off the experiment nodes so it never adds interference there
+global: {}
+prometheusOperator:
+  nodeSelector: {nn.lab/role: control}
+  tolerations: [{key: nn.lab/control, operator: Exists, effect: NoSchedule}]
+
+alertmanager:
+  enabled: true
+  alertmanagerSpec:
+    nodeSelector: {nn.lab/role: control}
+    tolerations: [{key: nn.lab/control, operator: Exists, effect: NoSchedule}]
+
+grafana:
+  enabled: true
+  nodeSelector: {nn.lab/role: control}
+  tolerations: [{key: nn.lab/control, operator: Exists, effect: NoSchedule}]
+  # reach it with: kubectl -n monitoring port-forward svc/kps-grafana 3000:80 (through SSM)
+  sidecar: {dashboards: {enabled: true, searchNamespace: ALL}}
+
+kube-state-metrics:
+  nodeSelector: {nn.lab/role: control}
+  tolerations: [{key: nn.lab/control, operator: Exists, effect: NoSchedule}]
+  metricLabelsAllowlist: ["nodes=[nn.lab/role]"]
+
+prometheus:
+  service: {type: ClusterIP}      # not exposed publicly
+  prometheusSpec:
+    nodeSelector: {nn.lab/role: control}
+    tolerations: [{key: nn.lab/control, operator: Exists, effect: NoSchedule}]
+    scrapeInterval: 10s
+    evaluationInterval: 30s
+    retention: 15d
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+
+prometheus-node-exporter:
+  extraArgs:
+    - --collector.pressure     # /proc/pressure/* (PSI)
+    - --collector.schedstat    # /proc/schedstat (run-queue wait)
+  tolerations: [{operator: Exists}]   # run on every node, control node included
+  prometheus:
+    monitor:
+      # put the Kubernetes node name on every node-exporter series as label "node";
+      # the runner and the predictor query by it
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_pod_node_name]
+          targetLabel: node
+          action: replace

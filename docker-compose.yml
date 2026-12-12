@@ -1,0 +1,68 @@
+# Local "private cloud" stack: every service in a container, with a local S3-compatible store
+# and the cluster simulator standing in for the AWS experiment nodes.
+#   docker compose up --build        then open http://localhost:8080
+# Uses the same backend image that runs on AWS; only the configuration differs.
+# Note: the local S3 store keeps objects in memory. After `docker compose down` (or a restart of
+# the s3 container) build the dataset and train the models again.
+name: noisy-neighbour
+
+x-backend: &backend
+  build: .
+  image: nn-backend:local
+  env_file: .env.compose
+  restart: unless-stopped
+  depends_on:
+    migrate: {condition: service_completed_successfully}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment: {POSTGRES_USER: nn, POSTGRES_PASSWORD: nn, POSTGRES_DB: nn}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: {test: ["CMD", "pg_isready", "-U", "nn"], interval: 5s, retries: 20}
+    ports: ["5432:5432"]
+
+  s3:
+    # S3-compatible store built from PyPI (MinIO's public images were withdrawn in 2026)
+    build: ./deploy/local-s3
+    image: nn-local-s3:local
+    ports: ["9000:9000"]
+    restart: unless-stopped
+
+  migrate:
+    build: .
+    image: nn-backend:local
+    env_file: .env.compose
+    command: sh -c "alembic upgrade head && python -m nncore.seed --demo-users && python -c 'from nncore.storage import ObjectStore; ObjectStore().ensure_bucket()'"
+    depends_on:
+      postgres: {condition: service_healthy}
+      s3: {condition: service_healthy}
+
+  api:
+    <<: *backend
+    ports: ["8000:8000"]
+
+  worker:
+    <<: *backend
+    command: python -m worker.main
+    deploy: {replicas: 2}
+    healthcheck: {disable: true}
+
+  predictor:
+    <<: *backend
+    command: uvicorn predictor.main:app --host 0.0.0.0 --port 8000
+    ports: ["8100:8000"]
+
+  simcluster:
+    <<: *backend
+    command: uvicorn simcluster.service:app --host 0.0.0.0 --port 8000
+    ports: ["8200:8000"]
+
+  web:
+    build: ./web
+    ports: ["8080:8080"]
+    depends_on: [api]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
