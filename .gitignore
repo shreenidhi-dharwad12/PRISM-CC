@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.env
+.run/
+web/node_modules/
+web/dist/
+infra/terraform/**/.terraform/
+*.tfstate*
+*.tfplan
+.pytest_cache/
+docs/screenshots/*.tmp.png

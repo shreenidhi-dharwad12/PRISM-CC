@@ -1,0 +1,8 @@
+-r requirements.txt
+pytest>=8
+moto[server]>=5
+ruff>=0.5
+playwright>=1.45
+python-hcl2>=4.3
+bandit>=1.7
+pip-audit>=2.7
