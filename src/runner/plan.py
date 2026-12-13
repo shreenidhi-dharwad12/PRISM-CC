@@ -19,6 +19,13 @@ class PlanIn(BaseModel):
     duration_s: int = Field(default=60, ge=10, le=900)
     seed: int = Field(default=7, ge=0)
 
+    @field_validator("targets", "nodes")
+    @classmethod
+    def _unique_names(cls, v):
+        if len(v) != len(set(v)):
+            raise ValueError("duplicate targets or nodes are not allowed")
+        return v
+
     @field_validator("load_fracs")
     @classmethod
     def _lf(cls, v):
@@ -34,7 +41,11 @@ class PlanIn(BaseModel):
         for mix in v:
             if len(mix) > 4:
                 raise ValueError("at most 4 neighbours per mix")
+            if len(mix) != len(set(mix)):
+                raise ValueError("duplicate neighbours are not allowed")
             out.append(sorted(mix))
+        if len(out) != len({tuple(mix) for mix in out}):
+            raise ValueError("duplicate neighbour mixes are not allowed")
         return out
 
 
