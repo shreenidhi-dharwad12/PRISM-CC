@@ -52,7 +52,7 @@ async def collect_events(url: str, token: str, sink: list, stop: asyncio.Event):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--api", default="http://localhost:8000")
-    ap.add_argument("--email", default="researcher@nn.local")
+    ap.add_argument("--email", default="researcher@prism.local")
     ap.add_argument("--password", default="researcher-pass")
     ap.add_argument("--quick", action="store_true", help="smaller campaign")
     ap.add_argument("--predictor-pidfile", help="if given, the predictor is stopped at the end to test fail-open")
@@ -125,7 +125,7 @@ def main():
         c.post("/cluster/pods", json={"workload": w, "scheduler": "default-scheduler"})
     ex = c.post("/cluster/explain", json={"workload": "probe-mem", "load_frac": 0.6}).json()
     print("  predicted for probe-mem:", ", ".join(f"{x['node']} mean {x['mean']:.2f} upper {x['upper']:.2f} score {x['score']}" for x in ex["candidates"]))
-    p = c.post("/cluster/pods", json={"workload": "probe-mem", "load_frac": 0.6, "scheduler": "noisy-neighbour-scheduler"}).json()
+    p = c.post("/cluster/pods", json={"workload": "probe-mem", "load_frac": 0.6, "scheduler": "prism-scheduler"}).json()
     best_node = max(ex["candidates"], key=lambda x: x["score"])["node"]
     check(p["status"] == "Running" and p["scores"][p["node"]]["extender"] is not None, f"pod {p['name']} placed on {p['node']} with extender scores {({k: v['extender'] for k, v in p['scores'].items()})}")
     check(p["node"] == best_node or p["scores"][p["node"]]["extender"] == p["scores"][best_node]["extender"], "placement follows the prediction")
@@ -152,7 +152,7 @@ def main():
         import signal
         os.kill(int(open(a.predictor_pidfile).read()), signal.SIGTERM)
         time.sleep(2)
-        p = c.post("/cluster/pods", json={"workload": "redis", "load_frac": 0.5, "scheduler": "noisy-neighbour-scheduler"}).json()
+        p = c.post("/cluster/pods", json={"workload": "redis", "load_frac": 0.5, "scheduler": "prism-scheduler"}).json()
         check(p["status"] == "Running" and "extender ignored" in (p.get("note") or ""), f"pod {p['name']} still placed on {p['node']} ({p.get('note')})")
         print("  (restart the predictor with scripts/dev-up.sh)")
 
