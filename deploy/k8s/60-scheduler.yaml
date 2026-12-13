@@ -1,48 +1,48 @@
 # A second kube-scheduler running next to the default one. Pods opt in with
-#   spec.schedulerName: noisy-neighbour-scheduler
+#   spec.schedulerName: prism-scheduler
 # Everything else keeps using the default scheduler.
 #
 # It is the stock kube-scheduler image; the only difference is the extender in the
-# config, which asks nn-predictor to score the nodes that passed the normal filters.
+# config, which asks prism-predictor to score the nodes that passed the normal filters.
 # Use the kube-scheduler image whose minor version matches the k3s server.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: nn-scheduler
+  name: prism-scheduler
   namespace: kube-system
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: nn-scheduler-as-kube-scheduler
+  name: prism-scheduler-as-kube-scheduler
 subjects:
-  - {kind: ServiceAccount, name: nn-scheduler, namespace: kube-system}
+  - {kind: ServiceAccount, name: prism-scheduler, namespace: kube-system}
 roleRef:
   {kind: ClusterRole, name: "system:kube-scheduler", apiGroup: rbac.authorization.k8s.io}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: nn-scheduler-as-volume-scheduler
+  name: prism-scheduler-as-volume-scheduler
 subjects:
-  - {kind: ServiceAccount, name: nn-scheduler, namespace: kube-system}
+  - {kind: ServiceAccount, name: prism-scheduler, namespace: kube-system}
 roleRef:
   {kind: ClusterRole, name: "system:volume-scheduler", apiGroup: rbac.authorization.k8s.io}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: nn-scheduler-extension-apiserver
+  name: prism-scheduler-extension-apiserver
   namespace: kube-system
 roleRef:
   {apiGroup: rbac.authorization.k8s.io, kind: Role, name: extension-apiserver-authentication-reader}
 subjects:
-  - {kind: ServiceAccount, name: nn-scheduler, namespace: kube-system}
+  - {kind: ServiceAccount, name: prism-scheduler, namespace: kube-system}
 ---
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: nn-scheduler-config
+  name: prism-scheduler-config
   namespace: kube-system
 data:
   config.yaml: |
@@ -51,9 +51,9 @@ data:
     leaderElection:
       leaderElect: false        # one replica, so no lock needed
     profiles:
-      - schedulerName: noisy-neighbour-scheduler
+      - schedulerName: prism-scheduler
     extenders:
-      - urlPrefix: "http://nn-predictor.nn-system.svc.cluster.local:8000/extender"
+      - urlPrefix: "http://prism-predictor.prism-system.svc.cluster.local:8000/extender"
         prioritizeVerb: prioritize
         # filterVerb: filter     # uncomment to also drop nodes above FILTER_MAX_SLOWDOWN
         weight: 5               # extender scores (0-10) are scaled to 0-100 and multiplied by this
@@ -65,27 +65,27 @@ data:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: nn-scheduler
+  name: prism-scheduler
   namespace: kube-system
-  labels: {component: nn-scheduler}
+  labels: {component: prism-scheduler}
 spec:
   replicas: 1
   selector:
-    matchLabels: {component: nn-scheduler}
+    matchLabels: {component: prism-scheduler}
   template:
     metadata:
-      labels: {component: nn-scheduler}
+      labels: {component: prism-scheduler}
     spec:
-      serviceAccountName: nn-scheduler
-      nodeSelector: {nn.lab/role: control}
-      tolerations: [{key: nn.lab/control, operator: Exists, effect: NoSchedule}]
+      serviceAccountName: prism-scheduler
+      nodeSelector: {prism.lab/role: control}
+      tolerations: [{key: prism.lab/control, operator: Exists, effect: NoSchedule}]
       securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: RuntimeDefault}}
       containers:
         - name: kube-scheduler
           image: registry.k8s.io/kube-scheduler:v1.31.4   # match the k3s minor version
           command:
             - /usr/local/bin/kube-scheduler
-            - --config=/etc/nn-scheduler/config.yaml
+            - --config=/etc/prism-scheduler/config.yaml
             - --v=2
           livenessProbe:
             httpGet: {path: /healthz, port: 10259, scheme: HTTPS}
@@ -100,7 +100,7 @@ spec:
             allowPrivilegeEscalation: false
             capabilities: {drop: [ALL]}
           volumeMounts:
-            - {name: config, mountPath: /etc/nn-scheduler}
+            - {name: config, mountPath: /etc/prism-scheduler}
       volumes:
         - name: config
-          configMap: {name: nn-scheduler-config}
+          configMap: {name: prism-scheduler-config}

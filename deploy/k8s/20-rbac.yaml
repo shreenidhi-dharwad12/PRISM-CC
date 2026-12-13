@@ -1,33 +1,33 @@
 # Least privilege: one ServiceAccount per component.
 apiVersion: v1
 kind: ServiceAccount
-metadata: {name: nn-api, namespace: nn-system}
+metadata: {name: prism-api, namespace: prism-system}
 ---
 apiVersion: v1
 kind: ServiceAccount
-metadata: {name: nn-runner, namespace: nn-system}
+metadata: {name: prism-runner, namespace: prism-system}
 ---
 apiVersion: v1
 kind: ServiceAccount
-metadata: {name: nn-predictor, namespace: nn-system}
+metadata: {name: prism-predictor, namespace: prism-system}
 ---
-# API: launch background Jobs in nn-system (job launcher "k8s-job")
+# API: launch background Jobs in prism-system (job launcher "k8s-job")
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
-metadata: {name: nn-api-jobs, namespace: nn-system}
+metadata: {name: prism-api-jobs, namespace: prism-system}
 rules:
   - {apiGroups: [batch], resources: [jobs], verbs: [create, get, list, watch]}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
-metadata: {name: nn-api-jobs, namespace: nn-system}
-subjects: [{kind: ServiceAccount, name: nn-api, namespace: nn-system}]
-roleRef: {kind: Role, name: nn-api-jobs, apiGroup: rbac.authorization.k8s.io}
+metadata: {name: prism-api-jobs, namespace: prism-system}
+subjects: [{kind: ServiceAccount, name: prism-api, namespace: prism-system}]
+roleRef: {kind: Role, name: prism-api-jobs, apiGroup: rbac.authorization.k8s.io}
 ---
-# Runner (worker pods): create and delete experiment workloads in nn-lab only
+# Runner (worker pods): create and delete experiment workloads in prism-lab only
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
-metadata: {name: nn-lab-operator}
+metadata: {name: prism-lab-operator}
 rules:
   - {apiGroups: [""], resources: [pods, pods/log, services, configmaps], verbs: [get, list, watch, create, delete, patch]}
   - {apiGroups: [apps], resources: [deployments], verbs: [get, list, watch, create, delete, patch]}
@@ -35,22 +35,22 @@ rules:
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
-metadata: {name: nn-runner-lab, namespace: nn-lab}
-subjects: [{kind: ServiceAccount, name: nn-runner, namespace: nn-system}, {kind: ServiceAccount, name: nn-api, namespace: nn-system}]
-roleRef: {kind: ClusterRole, name: nn-lab-operator, apiGroup: rbac.authorization.k8s.io}
+metadata: {name: prism-runner-lab, namespace: prism-lab}
+subjects: [{kind: ServiceAccount, name: prism-runner, namespace: prism-system}, {kind: ServiceAccount, name: prism-api, namespace: prism-system}]
+roleRef: {kind: ClusterRole, name: prism-lab-operator, apiGroup: rbac.authorization.k8s.io}
 ---
 # Read-only cluster view: nodes and pods (predictor, runner, API's /cluster/nodes)
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
-metadata: {name: nn-cluster-reader}
+metadata: {name: prism-cluster-reader}
 rules:
   - {apiGroups: [""], resources: [nodes, pods], verbs: [get, list, watch]}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
-metadata: {name: nn-cluster-reader}
+metadata: {name: prism-cluster-reader}
 subjects:
-  - {kind: ServiceAccount, name: nn-predictor, namespace: nn-system}
-  - {kind: ServiceAccount, name: nn-runner, namespace: nn-system}
-  - {kind: ServiceAccount, name: nn-api, namespace: nn-system}
-roleRef: {kind: ClusterRole, name: nn-cluster-reader, apiGroup: rbac.authorization.k8s.io}
+  - {kind: ServiceAccount, name: prism-predictor, namespace: prism-system}
+  - {kind: ServiceAccount, name: prism-runner, namespace: prism-system}
+  - {kind: ServiceAccount, name: prism-api, namespace: prism-system}
+roleRef: {kind: ClusterRole, name: prism-cluster-reader, apiGroup: rbac.authorization.k8s.io}

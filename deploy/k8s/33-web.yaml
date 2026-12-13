@@ -2,15 +2,15 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: nn-web
-  namespace: nn-system
+  name: prism-web
+  namespace: prism-system
   labels:
-    app: nn-web
+    app: prism-web
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: nn-web
+      app: prism-web
   strategy:
     type: RollingUpdate
     rollingUpdate:
@@ -19,8 +19,8 @@ spec:
   template:
     metadata:
       labels:
-        app: nn-web
-        app.kubernetes.io/part-of: noisy-neighbour
+        app: prism-web
+        app.kubernetes.io/part-of: prism
     spec:
       serviceAccountName: default
       securityContext:
@@ -29,14 +29,14 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       nodeSelector:
-        nn.lab/role: control
+        prism.lab/role: control
       tolerations:
-      - key: nn.lab/control
+      - key: prism.lab/control
         operator: Exists
         effect: NoSchedule
       containers:
-      - name: nn-web
-        image: ghcr.io/change-me/nn-web:latest
+      - name: prism-web
+        image: ghcr.io/change-me/prism-web:latest
         resources:
           requests:
             cpu: 50m
@@ -67,13 +67,13 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: nn-web
-  namespace: nn-system
+  name: prism-web
+  namespace: prism-system
   labels:
-    app: nn-web
+    app: prism-web
 spec:
   selector:
-    app: nn-web
+    app: prism-web
   ports:
   - name: http
     port: 8080

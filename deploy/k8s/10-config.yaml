@@ -1,19 +1,19 @@
-# Non-secret configuration. Secrets (nn-secrets) are created by deploy/bootstrap.sh from
+# Non-secret configuration. Secrets (prism-secrets) are created by deploy/bootstrap.sh from
 # AWS SSM Parameter Store and are never committed; see secret.example.yaml for the keys.
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: nn-config
-  namespace: nn-system
+  name: prism-config
+  namespace: prism-system
 data:
-  NN_ENV: lab
-  NN_CLUSTER_BACKEND: kubernetes
-  NN_JOB_LAUNCHER: queue
-  NN_PREDICTOR_URL: http://nn-predictor.nn-system.svc.cluster.local:8000
-  NN_PROMETHEUS_URL: http://kps-prometheus.monitoring.svc.cluster.local:9090
-  NN_K8S_LAB_NAMESPACE: nn-lab
-  NN_K8S_SYSTEM_NAMESPACE: nn-system
-  NN_CORS_ORIGINS: https://nn.example.org
+  PRISM_ENV: lab
+  PRISM_CLUSTER_BACKEND: kubernetes
+  PRISM_JOB_LAUNCHER: queue
+  PRISM_PREDICTOR_URL: http://prism-predictor.prism-system.svc.cluster.local:8000
+  PRISM_PROMETHEUS_URL: http://kps-prometheus.monitoring.svc.cluster.local:9090
+  PRISM_K8S_LAB_NAMESPACE: prism-lab
+  PRISM_K8S_SYSTEM_NAMESPACE: prism-system
+  PRISM_CORS_ORIGINS: https://prism.example.org
   AWS_DEFAULT_REGION: us-east-1
-  NN_WORKER_IMAGE: ghcr.io/change-me/nn-backend:latest
-  NN_LOG_LEVEL: INFO
+  PRISM_WORKER_IMAGE: ghcr.io/change-me/prism-backend:latest
+  PRISM_LOG_LEVEL: INFO

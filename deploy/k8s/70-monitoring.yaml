@@ -1,40 +1,40 @@
 # Scrape our services and alert on the conditions from the design (section 11.3).
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
-metadata: {name: nn-services, namespace: nn-system, labels: {release: kps}}
+metadata: {name: prism-services, namespace: prism-system, labels: {release: kps}}
 spec:
-  selector: {matchExpressions: [{key: app, operator: In, values: [nn-api, nn-predictor]}]}
+  selector: {matchExpressions: [{key: app, operator: In, values: [prism-api, prism-predictor]}]}
   endpoints: [{port: http, path: /metrics, interval: 15s}]
 ---
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
-metadata: {name: nn-alerts, namespace: nn-system, labels: {release: kps}}
+metadata: {name: prism-alerts, namespace: prism-system, labels: {release: kps}}
 spec:
   groups:
-    - name: noisy-neighbour
+    - name: prism
       rules:
         - alert: PredictorDown
-          expr: sum(kube_deployment_status_replicas_available{namespace="nn-system",deployment="nn-predictor"}) < 1
+          expr: sum(kube_deployment_status_replicas_available{namespace="prism-system",deployment="prism-predictor"}) < 1
           for: 2m
           labels: {severity: warning}
           annotations: {summary: "No ready predictor pods - scheduling continues with neutral scores (fail-open)"}
         - alert: ExtenderLatencyHigh
-          expr: histogram_quantile(0.95, sum(rate(nn_extender_latency_seconds_bucket[5m])) by (le)) > 0.1
+          expr: histogram_quantile(0.95, sum(rate(prism_extender_latency_seconds_bucket[5m])) by (le)) > 0.1
           for: 5m
           labels: {severity: warning}
           annotations: {summary: "Extender p95 latency above 100 ms"}
         - alert: FallbackRateHigh
-          expr: sum(rate(nn_extender_decisions_total{outcome="fallback"}[10m])) / clamp_min(sum(rate(nn_extender_decisions_total[10m])), 1e-9) > 0.05
+          expr: sum(rate(prism_extender_decisions_total{outcome="fallback"}[10m])) / clamp_min(sum(rate(prism_extender_decisions_total[10m])), 1e-9) > 0.05
           for: 10m
           labels: {severity: warning}
           annotations: {summary: "More than 5% of decisions use neutral fallback scores (model or Prometheus problem)"}
         - alert: ExperimentNodeNotReady
-          expr: kube_node_status_condition{condition="Ready",status="true"} * on(node) group_left kube_node_labels{label_nn_lab_role="experiment"} == 0
+          expr: kube_node_status_condition{condition="Ready",status="true"} * on(node) group_left kube_node_labels{label_prism_lab_role="experiment"} == 0
           for: 2m
           labels: {severity: critical}
           annotations: {summary: "Experiment node {{ $labels.node }} not Ready - pause running experiments"}
         - alert: ApiErrorRate
-          expr: sum(rate(nn_api_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(nn_api_requests_total[5m])), 1e-9) > 0.02
+          expr: sum(rate(prism_api_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(prism_api_requests_total[5m])), 1e-9) > 0.02
           for: 5m
           labels: {severity: warning}
           annotations: {summary: "API 5xx rate above 2% - check database connectivity"}

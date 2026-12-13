@@ -1,4 +1,4 @@
-# Applied by Argo CD (deploy/argocd/nn-app.yaml). CI updates the image tags below on every merge to main.
+# Applied by Argo CD (deploy/argocd/prism-app.yaml). CI updates the image tags below on every merge to main.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
@@ -15,7 +15,7 @@ resources:
   - 60-scheduler.yaml
   - 70-monitoring.yaml
 images:
-  - name: ghcr.io/change-me/nn-backend
+  - name: ghcr.io/change-me/prism-backend
     newTag: latest
-  - name: ghcr.io/change-me/nn-web
+  - name: ghcr.io/change-me/prism-web
     newTag: latest

@@ -2,15 +2,15 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: nn-worker
-  namespace: nn-system
+  name: prism-worker
+  namespace: prism-system
   labels:
-    app: nn-worker
+    app: prism-worker
 spec:
   replicas: 2
   selector:
     matchLabels:
-      app: nn-worker
+      app: prism-worker
   strategy:
     type: RollingUpdate
     rollingUpdate:
@@ -19,35 +19,35 @@ spec:
   template:
     metadata:
       labels:
-        app: nn-worker
-        app.kubernetes.io/part-of: noisy-neighbour
+        app: prism-worker
+        app.kubernetes.io/part-of: prism
     spec:
-      serviceAccountName: nn-runner
+      serviceAccountName: prism-runner
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
         seccompProfile:
           type: RuntimeDefault
       nodeSelector:
-        nn.lab/role: control
+        prism.lab/role: control
       tolerations:
-      - key: nn.lab/control
+      - key: prism.lab/control
         operator: Exists
         effect: NoSchedule
       containers:
-      - name: nn-worker
-        image: ghcr.io/change-me/nn-backend:latest
+      - name: prism-worker
+        image: ghcr.io/change-me/prism-backend:latest
         command:
         - python
         - -m
         - worker.main
         envFrom:
         - configMapRef:
-            name: nn-config
+            name: prism-config
         - secretRef:
-            name: nn-secrets
+            name: prism-secrets
         env:
-        - name: NN_TORCH_THREADS
+        - name: PRISM_TORCH_THREADS
           value: '1'
         resources:
           requests:

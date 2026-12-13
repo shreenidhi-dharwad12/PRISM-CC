@@ -7,16 +7,16 @@ import os
 import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CONTROL = {"nodeSelector": {"nn.lab/role": "control"},
-           "tolerations": [{"key": "nn.lab/control", "operator": "Exists", "effect": "NoSchedule"}]}
+CONTROL = {"nodeSelector": {"prism.lab/role": "control"},
+           "tolerations": [{"key": "prism.lab/control", "operator": "Exists", "effect": "NoSchedule"}]}
 POD_SEC = {"runAsNonRoot": True, "runAsUser": 10001, "seccompProfile": {"type": "RuntimeDefault"}}
 CTR_SEC = {"allowPrivilegeEscalation": False, "readOnlyRootFilesystem": True, "capabilities": {"drop": ["ALL"]}}
-IMAGE = "ghcr.io/change-me/nn-backend:latest"
+IMAGE = "ghcr.io/change-me/prism-backend:latest"
 
 
 def deploy(name, sa, command, port, replicas, cpu, mem, probe=True, extra_env=None):
     c = {"name": name, "image": IMAGE, "command": command,
-         "envFrom": [{"configMapRef": {"name": "nn-config"}}, {"secretRef": {"name": "nn-secrets"}}],
+         "envFrom": [{"configMapRef": {"name": "prism-config"}}, {"secretRef": {"name": "prism-secrets"}}],
          "env": extra_env or [],
          "resources": {"requests": {"cpu": cpu, "memory": mem}, "limits": {"memory": mem}},
          "securityContext": CTR_SEC, "volumeMounts": [{"name": "tmp", "mountPath": "/tmp"}]}
@@ -26,28 +26,28 @@ def deploy(name, sa, command, port, replicas, cpu, mem, probe=True, extra_env=No
         c["readinessProbe"] = {"httpGet": {"path": "/readyz", "port": port}, "periodSeconds": 10}
         c["livenessProbe"] = {"httpGet": {"path": "/healthz", "port": port}, "periodSeconds": 20, "failureThreshold": 3}
     return {"apiVersion": "apps/v1", "kind": "Deployment",
-            "metadata": {"name": name, "namespace": "nn-system", "labels": {"app": name}},
+            "metadata": {"name": name, "namespace": "prism-system", "labels": {"app": name}},
             "spec": {"replicas": replicas, "selector": {"matchLabels": {"app": name}},
                      "strategy": {"type": "RollingUpdate", "rollingUpdate": {"maxUnavailable": 0, "maxSurge": 1}},
-                     "template": {"metadata": {"labels": {"app": name, "app.kubernetes.io/part-of": "noisy-neighbour"}},
+                     "template": {"metadata": {"labels": {"app": name, "app.kubernetes.io/part-of": "prism"}},
                                   "spec": {"serviceAccountName": sa, "securityContext": POD_SEC, **CONTROL,
                                            "containers": [c], "volumes": [{"name": "tmp", "emptyDir": {}}]}}}}
 
 
 def svc(name, port=8000):
-    return {"apiVersion": "v1", "kind": "Service", "metadata": {"name": name, "namespace": "nn-system", "labels": {"app": name}},
+    return {"apiVersion": "v1", "kind": "Service", "metadata": {"name": name, "namespace": "prism-system", "labels": {"app": name}},
             "spec": {"selector": {"app": name}, "ports": [{"name": "http", "port": port, "targetPort": "http"}]}}
 
 
 def hpa(name, lo, hi, cpu=70):
-    return {"apiVersion": "autoscaling/v2", "kind": "HorizontalPodAutoscaler", "metadata": {"name": name, "namespace": "nn-system"},
+    return {"apiVersion": "autoscaling/v2", "kind": "HorizontalPodAutoscaler", "metadata": {"name": name, "namespace": "prism-system"},
             "spec": {"scaleTargetRef": {"apiVersion": "apps/v1", "kind": "Deployment", "name": name}, "minReplicas": lo,
                      "maxReplicas": hi,
                      "metrics": [{"type": "Resource", "resource": {"name": "cpu", "target": {"type": "Utilization", "averageUtilization": cpu}}}]}}
 
 
 def pdb(name):
-    return {"apiVersion": "policy/v1", "kind": "PodDisruptionBudget", "metadata": {"name": name, "namespace": "nn-system"},
+    return {"apiVersion": "policy/v1", "kind": "PodDisruptionBudget", "metadata": {"name": name, "namespace": "prism-system"},
             "spec": {"minAvailable": 1, "selector": {"matchLabels": {"app": name}}}}
 
 
@@ -56,25 +56,25 @@ def uv(module):
 
 
 def build():
-    api = deploy("nn-api", "nn-api", uv("api.main:app"), 8000, 2, "200m", "512Mi")
-    pred = deploy("nn-predictor", "nn-predictor", uv("predictor.main:app"), 8000, 2, "250m", "768Mi")
+    api = deploy("prism-api", "prism-api", uv("api.main:app"), 8000, 2, "200m", "512Mi")
+    pred = deploy("prism-predictor", "prism-predictor", uv("predictor.main:app"), 8000, 2, "250m", "768Mi")
     for d in (api, pred):
         d["spec"]["template"]["metadata"]["annotations"] = {"prometheus.io/scrape": "true", "prometheus.io/port": "8000"}
-    worker = deploy("nn-worker", "nn-runner", ["python", "-m", "worker.main"], None, 2, "500m", "2Gi", probe=False,
-                    extra_env=[{"name": "NN_TORCH_THREADS", "value": "1"}])
-    web = deploy("nn-web", "default", None, 8080, 1, "50m", "64Mi", probe=False)
+    worker = deploy("prism-worker", "prism-runner", ["python", "-m", "worker.main"], None, 2, "500m", "2Gi", probe=False,
+                    extra_env=[{"name": "PRISM_TORCH_THREADS", "value": "1"}])
+    web = deploy("prism-web", "default", None, 8080, 1, "50m", "64Mi", probe=False)
     w = web["spec"]["template"]["spec"]["containers"][0]
     for k in ("command", "envFrom", "env"):
         w.pop(k)
-    w["image"] = "ghcr.io/change-me/nn-web:latest"
+    w["image"] = "ghcr.io/change-me/prism-web:latest"
     w["volumeMounts"] = [{"name": "tmp", "mountPath": "/tmp"}]
     w["readinessProbe"] = {"httpGet": {"path": "/", "port": 8080}}
     web["spec"]["template"]["spec"]["automountServiceAccountToken"] = False
     return {
-        "30-api.yaml": [api, svc("nn-api"), hpa("nn-api", 2, 4), pdb("nn-api")],
+        "30-api.yaml": [api, svc("prism-api"), hpa("prism-api", 2, 4), pdb("prism-api")],
         "31-worker.yaml": [worker],
-        "32-predictor.yaml": [pred, svc("nn-predictor"), hpa("nn-predictor", 2, 4, 60), pdb("nn-predictor")],
-        "33-web.yaml": [web, svc("nn-web", 8080)],
+        "32-predictor.yaml": [pred, svc("prism-predictor"), hpa("prism-predictor", 2, 4, 60), pdb("prism-predictor")],
+        "33-web.yaml": [web, svc("prism-web", 8080)],
     }
 
 
