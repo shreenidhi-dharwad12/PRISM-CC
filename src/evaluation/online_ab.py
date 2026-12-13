@@ -81,6 +81,19 @@ def run_ab(config: dict | None = None, heartbeat: Callable[[], None] = lambda: N
         p = float(wilcoxon(d, o, alternative="greater").pvalue) if len(common) >= 6 and np.any(d != o) else None
     except ValueError:
         p = None
+    if not len(common):
+        empty = {"mean": float("nan"), "p95": float("nan"), "max": float("nan"),
+                 "slo_violation_rate": float("nan"), "n": 0}
+        return {"config": cfg, "summary": {
+            "default": empty, "nn": empty,
+            "mean_improvement_pct": float("nan"),
+            "p95_improvement_pct": float("nan"),
+            "wilcoxon_p": None, "pending": pending,
+            "extender_fallbacks": fallbacks,
+            "better": 0, "worse": 0, "same": 0,
+            "simulated": bool(getattr(cl, "simulated", True)),
+        }, "pairs": [], "sequences": seqs}
+
     summary = {"default": stats(d), "nn": stats(o),
                "mean_improvement_pct": float((d.mean() - o.mean()) / d.mean() * 100),
                "p95_improvement_pct": float((np.percentile(d, 95) - np.percentile(o, 95)) / np.percentile(d, 95) * 100),

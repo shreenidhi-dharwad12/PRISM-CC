@@ -46,4 +46,6 @@ class LightGBMQuantile(InterferenceModel):
 
     def contributions(self, X) -> np.ndarray:
         """Per-feature SHAP-style contributions (used for the placement explanation)."""
+        if not hasattr(self, "mean_"):
+            raise RuntimeError("Model B must be fitted before requesting contributions")
         return self.mean_.predict(X, pred_contrib=True)

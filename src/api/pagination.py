@@ -14,7 +14,7 @@ def _enc(ts: datetime, id_) -> str:
 
 def _dec(cursor: str):
     try:
-        ts, id_ = base64.urlsafe_b64decode(cursor.encode()).decode().split("|", 1)
+        ts, id_ = base64.b64decode(cursor.encode(), altchars=b"-_", validate=True).decode().split("|", 1)
         return datetime.fromisoformat(ts), id_
     except Exception:
         raise HTTPException(400, "bad cursor")

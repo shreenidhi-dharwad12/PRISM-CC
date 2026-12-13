@@ -65,6 +65,8 @@ def _latest_fps(s) -> dict[str, tuple[dict, dict | None]]:
 
 
 def build_dataset_frame(s, experiment_ids: list[uuid.UUID]) -> pd.DataFrame:
+    if not experiment_ids:
+        raise ValueError("at least one experiment is required to build a dataset")
     fps = _latest_fps(s)
     q = (select(Run, Workload.name).join(Workload, Run.target_id == Workload.id)
          .where(Run.experiment_id.in_(experiment_ids), Run.status == "ok", Run.slowdown.is_not(None)))
