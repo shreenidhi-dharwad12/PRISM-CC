@@ -34,7 +34,7 @@ resource "aws_instance" "control" {
     volume_type = "gp3"
     encrypted   = true
   }
-  tags = { Name = "${var.name}-control", "nn.lab/role" = "control" }
+  tags = { Name = "${var.name}-control", "prism.lab/role" = "control" }
 }
 
 resource "aws_instance" "agent" {
@@ -56,7 +56,7 @@ resource "aws_instance" "agent" {
     volume_type = "gp3"
     encrypted   = true
   }
-  tags = { Name = "${var.name}-${each.key}", "nn.lab/role" = each.value }
+  tags = { Name = "${var.name}-${each.key}", "prism.lab/role" = each.value }
 }
 
 resource "aws_eip" "control" {

@@ -3,8 +3,8 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: nn-migrate
-  namespace: nn-system
+  name: prism-migrate
+  namespace: prism-system
   annotations:
     argocd.argoproj.io/hook: PreSync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
@@ -13,14 +13,14 @@ spec:
   template:
     spec:
       restartPolicy: Never
-      serviceAccountName: nn-runner
-      nodeSelector: {nn.lab/role: control}
-      tolerations: [{key: nn.lab/control, operator: Exists, effect: NoSchedule}]
+      serviceAccountName: prism-runner
+      nodeSelector: {prism.lab/role: control}
+      tolerations: [{key: prism.lab/control, operator: Exists, effect: NoSchedule}]
       securityContext: {runAsNonRoot: true, runAsUser: 10001, seccompProfile: {type: RuntimeDefault}}
       containers:
         - name: migrate
-          image: ghcr.io/change-me/nn-backend:latest
-          command: [sh, -c, "alembic upgrade head && python -m nncore.seed --backend kubernetes"]
-          envFrom: [{configMapRef: {name: nn-config}}, {secretRef: {name: nn-secrets}}]
+          image: ghcr.io/change-me/prism-backend:latest
+          command: [sh, -c, "alembic upgrade head && python -m prism_core.seed --backend kubernetes"]
+          envFrom: [{configMapRef: {name: prism-config}}, {secretRef: {name: prism-secrets}}]
           securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
           resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {memory: 256Mi}}

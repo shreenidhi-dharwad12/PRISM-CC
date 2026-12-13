@@ -1,6 +1,8 @@
-# Noisy-Neighbour Scheduler — Version 1
+# PRISM
 
-**Workload interference prediction and interference-aware scheduling for multi-tenant Kubernetes**
+**Predictive Interference-aware Scheduling for Multi-tenant clusters**: workload interference prediction and interference-aware scheduling for Kubernetes.
+
+![Overview page](docs/screenshots/overview.png)
 
 Cloud Computing course project · Team: Vaishnavi K (117), Shreenidhi (110), Suhas (122), Adarsh · Guide: Dheeraj Kumar Sir
 
@@ -29,14 +31,14 @@ Cloud Computing course project · Team: Vaishnavi K (117), Shreenidhi (110), Suh
 
 When several tenants share a Kubernetes cluster, the default scheduler places pods only by their CPU/memory *requests*. A latency-sensitive service placed next to a cache- or memory-bandwidth-hungry batch job can see its P99 latency double even though the node looks half empty. This project predicts that slowdown **before** a pod is placed and uses the prediction inside the scheduler.
 
-| # | Objective | Status in V1 |
+| # | Objective | Status |
 |---|---|---|
 | O1 | Repeatable interference measurement pipeline (experiments → runs → versioned datasets) | Implemented. Simulator backend tested; Kubernetes backend implemented, not run here |
 | O2 | Four predictors (A–D) behind one interface, compared on three protocols | Implemented and tested |
-| O3 | Prediction used inside kube-scheduler via an HTTP extender, fail-open | Implemented and tested (extender p95 ≈ 3–4 ms locally) |
+| O3 | Prediction used inside kube-scheduler via an HTTP extender, fail-open | Implemented and tested (extender p95 ≈ 4–8 ms locally) |
 | O4 | Show placements improve vs. the default scheduler | Online A/B implemented. Simulation result in §10 |
 | O5 | Secure, observable cloud system | Implemented: JWT + RBAC, audit log, TLS ingress, NetworkPolicies, IaC, Prometheus metrics, alerts |
-| O6 | Professional engineering process | CI/CD workflows, tests (77 backend + 5 frontend + E2E + browser), migrations, linting |
+| O6 | Professional engineering process | CI/CD workflows, tests (79 backend + 5 frontend + E2E + browser), migrations, linting |
 
 ## 2. Problem statement and proposed solution
 
@@ -46,12 +48,12 @@ When several tenants share a Kubernetes cluster, the default scheduler places po
 
 How the solution addresses the research gaps from our literature study:
 
-| Gap | What V1 does |
+| Gap | What PRISM does |
 |---|---|
 | G1 placement-time prediction | The predictor is a kube-scheduler **extender** called inside the scheduling cycle (`/extender/prioritize`) |
 | G2 unseen tenants | Each workload gets a **fingerprint** from a short probe: a solo run plus four micro-stressors (CPU, memory bandwidth, cache, disk). The `loao` protocol holds out whole applications |
 | G3 call-graph awareness | **Model C** runs GraphSAGE over a microservice call graph (Online Boutique, 11 services) plus Deep Sets over neighbours |
-| G4 changing load | Load fraction is a feature, intervals are calibrated with split-conformal prediction, and a Page-Hinkley drift detector is provided |
+| G4 changing load | Load fraction is a feature, intervals are calibrated with split-conformal prediction, and a Page-Hinkley drift detector runs on measured placement outcomes (shown on the Overview page) |
 | G5 dataset | Every campaign becomes an immutable, versioned Parquet dataset in S3 |
 | G6 no hardware counters | Features are PSI (`/proc/pressure`), schedstat run-queue wait, cAdvisor usage. A feature-level ablation (`no_psi`, `fingerprint_only`) is built in |
 
@@ -68,14 +70,14 @@ How the solution addresses the research gaps from our literature study:
 | Component | Code | Role |
 |---|---|---|
 | Control-plane API | `src/api` | FastAPI: REST `/api/v1/*` and WebSocket `/api/v1/ws/events`. Handles auth, RBAC, CRUD, job launching, model activation, presigned downloads, audit |
-| Worker pool | `src/worker` | Stateless queue consumers (`SELECT … FOR UPDATE SKIP LOCKED`) with heartbeats, stale-job recovery and retries. In Kubernetes they can also run as one Job per task (`NN_JOB_LAUNCHER=k8s-job`) |
+| Worker pool | `src/worker` | Stateless queue consumers (`SELECT … FOR UPDATE SKIP LOCKED`) with heartbeats, stale-job recovery and retries. In Kubernetes they can also run as one Job per task (`PRISM_JOB_LAUNCHER=k8s-job`) |
 | Experiment runner | `src/runner` | Expands a plan into runs (solos first, shuffled). Resumable through a unique `(experiment, run_key)`. Backends: `sim` and `kubernetes` (reuses the original collector in `src/runner/k8s`) |
-| ML pipeline | `src/nn_pipeline` | Shared feature builder (same code for training and serving), protocols, metrics, conformal calibration, drift detection, models A–D, bundle format |
+| ML pipeline | `src/prism_ml` | Shared feature builder (same code for training and serving), protocols, metrics, conformal calibration, drift detection, models A–D, bundle format |
 | Predictor | `src/predictor` | kube-scheduler extender. Caches (pods 5 s, signals 10 s, fingerprints 60 s), hot-swaps models, writes decisions asynchronously, exposes `/metrics` and `/explain`, falls back to neutral scores |
-| Second scheduler | `deploy/k8s/60-scheduler.yaml` | Stock kube-scheduler with profile `noisy-neighbour-scheduler` and extender weight 5, `ignorable: true`, `httpTimeout: 2s` |
-| Dashboard | `web/` | React + TypeScript with live updates over WebSocket. Pages: overview, workloads, experiments, runs, datasets, models, live scheduler, decisions, online A/B, jobs, admin |
+| Second scheduler | `deploy/k8s/60-scheduler.yaml` | Stock kube-scheduler with profile `prism-scheduler` and extender weight 5, `ignorable: true`, `httpTimeout: 2s` |
+| Dashboard | `web/` | React + TypeScript with live updates over WebSocket, light and dark theme, charts in ECharts. Pages: overview, workloads, experiments, runs, datasets, models, live scheduler, decisions, online A/B, jobs, admin (see §9) |
 | Simulated cluster | `src/simcluster` | Local stand-in for the AWS nodes and the API server. Follows kube-scheduler semantics (filter, NodeResourcesFit, BalancedAllocation, extender call) |
-| Data | PostgreSQL + S3 | 14 tables with Alembic migrations (see `src/nncore/models.py`). Parquet datasets and model artifacts in S3 |
+| Data | PostgreSQL + S3 | 14 tables with Alembic migrations (see `src/prism_core/models.py`). Parquet datasets and model artifacts in S3 |
 
 More diagrams: [AWS deployment](docs/images/deploy.png), [scheduling sequence](docs/images/sequence.png), [data flow](docs/images/dataflow.png), [CI/CD](docs/images/cicd.png). API reference: [`docs/openapi.json`](docs/openapi.json), or browse it live at `/api/v1/docs`.
 
@@ -88,7 +90,7 @@ More diagrams: [AWS deployment](docs/images/deploy.png), [scheduling sequence](d
 | **SaaS** | The platform itself is a multi-user web application: role-based access over HTTPS, nothing installed by users |
 | **Deployment models** | **Public cloud**: AWS (`infra/`, `deploy/k8s`). **Private cloud on your own hardware**: the same images with Docker Compose and a local S3-compatible store (`docker-compose.yml`), or k3s/kind on local machines (`deploy/kind-config.yaml`). The application code is identical in both; only configuration differs |
 | **Virtualisation and containers** | VMs (EC2), containers (`Dockerfile`, `web/Dockerfile`), orchestration (k3s/Kubernetes). The whole project is about contention between co-located containers on shared VMs |
-| **Multi-tenancy** | Namespaces (`nn-system`, `nn-lab`), resource requests vs. actual usage, interference between tenants, RBAC between users |
+| **Multi-tenancy** | Namespaces (`prism-system`, `prism-lab`), resource requests vs. actual usage, interference between tenants, RBAC between users |
 | **Distributed computing** | Stateless API and predictor replicas, a horizontally scalable worker pool with a lock-free queue (SKIP LOCKED), event fan-out with PostgreSQL LISTEN/NOTIFY to WebSockets |
 | **Load balancing** | Traefik ingress across API replicas; Kubernetes Services spread requests over pods; the scheduler extender is itself a load-placement policy |
 | **Scalability and elasticity** | HorizontalPodAutoscaler on API and predictor (2→4), worker replicas, one Terraform variable to add nodes, keyset pagination, caches in the extender |
@@ -104,7 +106,7 @@ More diagrams: [AWS deployment](docs/images/deploy.png), [scheduling sequence](d
 |---|---|
 | Backend | Python 3.12, FastAPI, SQLAlchemy 2, Alembic, Pydantic v2, psycopg 3, PyJWT, argon2-cffi, boto3, prometheus-client |
 | ML | scikit-learn (GP, NNLS via SciPy), LightGBM, PyTorch (Deep Sets + GraphSAGE written directly in PyTorch), pandas, pyarrow |
-| Frontend | React 18, TypeScript, Vite, Tailwind CSS 4, TanStack Query, React Router, ECharts |
+| Frontend | React 18, TypeScript, Vite, Tailwind CSS 4, TanStack Query, React Router, ECharts, lucide icons, Inter font |
 | Data | PostgreSQL 16 (RDS in the cloud), S3 (a local moto S3 server in Compose and native runs) |
 | Platform | k3s, kube-scheduler extender, Traefik, cert-manager, kube-prometheus-stack, Argo CD |
 | Cloud | AWS: EC2, VPC, RDS, S3, IAM, SSM, Budgets. Terraform |
@@ -113,17 +115,17 @@ More diagrams: [AWS deployment](docs/images/deploy.png), [scheduling sequence](d
 ## 6. Directory structure
 
 ```
-noisy-neighbour-scheduler/
+prism-scheduler/
 ├── src/
 │   ├── api/              control-plane API (routers, security, schemas, pagination, job launcher)
 │   ├── worker/           queue worker and job handlers (probe, experiment, dataset, train, outcomes, ab_test)
 │   ├── runner/           experiment plans, execution, backends (sim + kubernetes)
 │   │   └── k8s/          original collector code: kubectl wrapper, manifests catalogue, PromQL client
-│   ├── nn_pipeline/      features, evaluation protocols, conformal, drift, bundle, models/{a,b,c,d}
+│   ├── prism_ml/         features, evaluation protocols, conformal, drift, bundle, models/{a,b,c,d}
 │   ├── predictor/        scheduler extender service and cluster-state sources
 │   ├── simcluster/       interference simulator and simulated cluster service (LOCAL SIMULATION)
 │   ├── evaluation/       online A/B driver and cluster clients
-│   └── nncore/           settings, database schema, storage, events, logging, seed
+│   └── prism_core/       settings, database schema, storage, events, logging, seed
 ├── migrations/           Alembic migrations
 ├── web/                  React dashboard (+ Dockerfile, nginx.conf)
 ├── workloads/            target/neighbour/load-generator images and Kubernetes templates
@@ -154,12 +156,12 @@ docker compose up --build
 # dashboard http://localhost:8080   API docs http://localhost:8000/api/v1/docs
 ```
 
-### Option B: native processes (this is how V1 was tested)
+### Option B: native processes (this is how the project was tested)
 
 ```bash
 # 1. PostgreSQL (Ubuntu example)
 sudo apt install postgresql-16
-sudo -u postgres psql -c "CREATE ROLE nn LOGIN PASSWORD 'nn' CREATEDB;" -c "CREATE DATABASE nn OWNER nn;" -c "CREATE DATABASE nn_test OWNER nn;"
+sudo -u postgres psql -c "CREATE ROLE prism LOGIN PASSWORD 'prism' CREATEDB;" -c "CREATE DATABASE prism OWNER prism;" -c "CREATE DATABASE prism_test OWNER prism;"
 
 # 2. Python dependencies (CPU-only PyTorch keeps the install small)
 python -m venv .venv && source .venv/bin/activate
@@ -176,28 +178,54 @@ cp .env.example .env          # defaults work for local use
 ./scripts/dev-up.sh           # stop with ./scripts/dev-down.sh; logs in .run/*.log
 ```
 
-Default logins (change them): `admin@nn.local / admin-change-me`, `researcher@nn.local / researcher-pass`, `viewer@nn.local / viewer-pass`.
+If you ran an older copy of this project with Docker Compose, its database volume still has the old users. Run `docker compose down -v` once before `docker compose up --build`.
+
+Default logins (change them). On a local or Compose run the sign-in page also shows one-click buttons for these accounts: `admin@prism.local / admin-change-me`, `researcher@prism.local / researcher-pass`, `viewer@prism.local / viewer-pass`.
 
 ## 8. Environment configuration
 
-All settings are environment variables (`src/nncore/settings.py`). `.env.example` documents every one.
+All settings are environment variables (`src/prism_core/settings.py`). `.env.example` documents every one.
 
 | Variable | Meaning |
 |---|---|
-| `NN_DATABASE_URL` | PostgreSQL URL (`postgresql+psycopg://…`) |
-| `NN_S3_BUCKET`, `NN_S3_ENDPOINT` | Bucket, and endpoint for the local moto S3 server (leave the endpoint empty on AWS: the instance profile provides credentials) |
-| `NN_JWT_SECRET` | Signing key for access tokens (long random string) |
-| `NN_ADMIN_EMAIL`, `NN_ADMIN_PASSWORD` | First admin created by `python -m nncore.seed` |
-| `NN_CLUSTER_BACKEND` | `sim` (local simulator) or `kubernetes` |
-| `NN_SIMCLUSTER_URL`, `NN_SIM_NODES` | Simulated cluster address and its nodes (`exp-1=m5.large,exp-2=c5.large`) |
-| `NN_PREDICTOR_URL` | Where the API reaches the predictor |
-| `NN_PROMETHEUS_URL` | Prometheus for the Kubernetes backend and predictor |
-| `NN_JOB_LAUNCHER` | `queue` (worker pool) or `k8s-job` (one Kubernetes Job per task) |
-| `NN_SIM_SECONDS_PER_RUN` | Wall time per simulated run (0 = instant, 1 = watch progress live) |
+| `PRISM_DATABASE_URL` | PostgreSQL URL (`postgresql+psycopg://…`) |
+| `PRISM_S3_BUCKET`, `PRISM_S3_ENDPOINT` | Bucket, and endpoint for the local moto S3 server (leave the endpoint empty on AWS: the instance profile provides credentials) |
+| `PRISM_JWT_SECRET` | Signing key for access tokens (long random string) |
+| `PRISM_ADMIN_EMAIL`, `PRISM_ADMIN_PASSWORD` | First admin created by `python -m prism_core.seed` |
+| `PRISM_CLUSTER_BACKEND` | `sim` (local simulator) or `kubernetes` |
+| `PRISM_SIMCLUSTER_URL`, `PRISM_SIM_NODES` | Simulated cluster address and its nodes (`exp-1=m5.large,exp-2=c5.large`) |
+| `PRISM_PREDICTOR_URL` | Where the API reaches the predictor |
+| `PRISM_PROMETHEUS_URL` | Prometheus for the Kubernetes backend and predictor |
+| `PRISM_JOB_LAUNCHER` | `queue` (worker pool) or `k8s-job` (one Kubernetes Job per task) |
+| `PRISM_SIM_SECONDS_PER_RUN` | Wall time per simulated run (0 = instant, 1 = watch progress live) |
 
-Secrets are never committed. On AWS they live in SSM Parameter Store and become the `nn-secrets` Kubernetes Secret (`deploy/bootstrap.sh`).
+Secrets are never committed. On AWS they live in SSM Parameter Store and become the `prism-secrets` Kubernetes Secret (`deploy/bootstrap.sh`).
 
 ## 9. Running the application
+
+### The dashboard
+
+| Page | What you see |
+|---|---|
+| **Overview** | KPI cards with a decision sparkline, a cluster map (PSI rings and pod chips per node), CPU pressure over time, a live decision stream, the model leaderboard, the drift detector and the last A/B result |
+| **Workloads** | Sensitivity map of every target against the four micro-stressors; click a workload for its radar profile, usage and (for Online Boutique) an interactive service call graph |
+| **Experiments** | Campaign cards with progress rings, a planner that shows the run count and time estimate before you create anything |
+| **Runs** | Interference heatmap (targets × neighbour mixes, filterable by node), slowdown histogram, per-target table, full run log |
+| **Datasets** | One card per frozen version with its slowdown histogram, row counts and a Parquet download |
+| **Models** | Family cards A–D, a radar comparing the best model of each family, the leaderboard, and a drawer with predicted-vs-measured scatter and per-fold bars |
+| **Live scheduler** | Submit a pod and watch Pod → Filter → Score → Bind; stacked bars show NodeResourcesFit, BalancedAllocation and the PRISM extender per node; *Explain scores* shows own slowdown vs harm to existing pods |
+| **Decisions** | Predicted vs measured scatter (inside/outside the 90 % bound), extender latency per call, and a drawer per decision |
+| **Online A/B** | Per-pod dumbbell chart (default → PRISM) and the cumulative distribution of slowdown for both schedulers |
+| **Jobs / Admin** | Queue by kind and status; users, roles and the audit log |
+
+The moon/sun button in the top bar switches between light and dark theme. Screenshots of every page are in [`docs/screenshots`](docs/screenshots).
+
+| | |
+|---|---|
+| ![Runs](docs/screenshots/runs.png) | ![Live scheduler](docs/screenshots/scheduler-interaction.png) |
+| ![Models](docs/screenshots/models.png) | ![Dark theme](docs/screenshots/dark-overview.png) |
+
+### A typical session
 
 A typical session in the dashboard (`http://localhost:8080`, log in as researcher or admin):
 
@@ -205,7 +233,7 @@ A typical session in the dashboard (`http://localhost:8080`, log in as researche
 2. **Experiments** → choose targets, neighbour mixes, load levels and nodes → *Create* → *Start*. Progress updates live. You can pause, resume or cancel, and a resumed campaign skips runs that are already done.
 3. **Datasets** → select the experiment → *Build dataset*. This writes an immutable Parquet version to S3 (downloadable through a presigned link).
 4. **Models** → *Train all four* → compare the leaderboard on *leave one application out*, *leave one node out* and *random split* → open a model to see predicted vs. measured values and per-fold metrics → *Activate*. The predictor picks the new model up without a restart.
-5. **Live scheduler** → submit pods with `noisy-neighbour-scheduler` or `default-scheduler`, use *Explain scores* to see each node's own slowdown, harm to existing pods and the biggest feature contributions, then compare the scheduler's score breakdown.
+5. **Live scheduler** → submit pods with `prism-scheduler` or `default-scheduler`, use *Explain scores* to see each node's own slowdown, harm to existing pods and the biggest feature contributions, then compare the scheduler's score breakdown.
 6. **Decisions** shows every extender call with the measured outcome. **Online A/B** compares both schedulers on the same arrival sequences. **Admin** manages users and shows the audit log.
 
 The whole flow can also be run from the command line against running services: `python scripts/e2e_demo.py`.
@@ -214,10 +242,10 @@ The whole flow can also be run from the command line against running services: `
 
 | Suite | Command | What it covers | Last result |
 |---|---|---|---|
-| Backend unit + integration | `pytest` | Pipeline, models A–D, conformal coverage, drift, protocol leakage, simulator physics, API auth/RBAC/validation, the full probe → experiment → dataset → train → activate workflow, worker queue (SKIP LOCKED, retries, stale recovery), predictor (fail-open, scoring, async decisions), online A/B, deployment-config checks | **77 passed** |
+| Backend unit + integration | `pytest` | Pipeline, models A–D, conformal coverage, drift, protocol leakage, simulator physics, API auth/RBAC/validation, the full probe → experiment → dataset → train → activate workflow, worker queue (SKIP LOCKED, retries, stale recovery), predictor (fail-open, scoring, async decisions), online A/B, deployment-config checks | **79 passed** |
 | Frontend | `cd web && npm test && npm run build` | Formatting, components, role checks; TypeScript build | **5 passed**, build OK |
 | End-to-end | `python scripts/e2e_demo.py --predictor-pidfile .run/predictor.pid` | Real processes over HTTP and WebSocket, including killing the predictor to test fail-open | **all checks passed** ([log](docs/e2e-run.log)) |
-| Browser | `playwright install chromium` once, then `python scripts/ui_smoke.py` | Logs in, opens all 11 pages, submits a pod, checks the viewer sees a read-only UI, saves screenshots | **passed** ([screenshots](docs/screenshots)) |
+| Browser | `playwright install chromium` once, then `python scripts/ui_smoke.py` | Logs in, opens all 11 pages, resets the cluster and submits a pod, switches to dark mode, opens a workload's call graph, checks the viewer sees a read-only UI, saves screenshots | **passed** ([screenshots](docs/screenshots)) |
 | Lint / SAST | `ruff check src tests scripts deploy`, `bandit -r src -ll` | Style, bugs, security patterns | clean |
 | Migrations | `alembic upgrade head && alembic downgrade base && alembic upgrade head` | Schema round trip | OK |
 
@@ -225,28 +253,31 @@ The whole flow can also be run from the command line against running services: `
 
 | Model (leave-one-application-out) | MAE | Spearman | Pairwise placement accuracy | 90 % interval coverage | Train time |
 |---|---|---|---|---|---|
-| A Sensitivity-pressure (8 params) | 0.137 | 0.85 | 89.4 % | 88.2 % | 0.5 s |
-| B LightGBM + conformal | 0.120 | 0.85 | 89.2 % | 86.2 % | 2.2 s |
-| C Deep Sets + GNN | 0.123 | 0.82 | 89.3 % | 70.2 % | 47 s |
-| D Gaussian process | 0.146 | 0.84 | 88.4 % | 89.8 % | 52 s |
+| A Sensitivity-pressure (8 params) | 0.110 | 0.88 | 89.4 % | 90.9 % | 0.5 s |
+| B LightGBM + conformal | 0.119 | 0.85 | 89.3 % | 86.9 % | 2.1 s |
+| C Deep Sets + GNN | 0.094 | 0.85 | 90.4 % | 79.1 % | 47 s |
+| D Gaussian process | 0.095 | 0.90 | 90.0 % | 90.0 % | 36 s |
 
 Online A/B on the simulated cluster: 30 arrival sequences, 90 latency-sensitive pods, the same sequences placed by both schedulers.
 
-| | Default scheduler | noisy-neighbour-scheduler |
+| | Default scheduler | PRISM (prism-scheduler) |
 |---|---|---|
 | Mean P99 slowdown | 1.74× | 1.59× (−8.4 %) |
 | p95 P99 slowdown | 2.67× | 2.40× (−10.3 %) |
+| Pods better / same / worse | | 47 / 0 / 43 |
+| SLO violations (slowdown > 1.3×) | 75.6 % | 75.6 % (no change) |
 | Wilcoxon signed-rank (paired) | | p ≈ 0.018 |
 
-Extender latency stayed around 3–4 ms at p95, there were no fallbacks while the predictor was up, and pods kept scheduling after the predictor was killed.
+Extender latency stayed around 4–6 ms at p95, there were no fallbacks while the predictor was up, and pods kept scheduling after the predictor was killed.
 
 How to read these honestly:
 
 - The simulator is our own model of contention, so these numbers show the **system works end to end**. They are not evidence about real hardware.
 - All four models end up close. The simple 8-parameter model A matches the deep model C because the simulator is smooth.
-- Model C's intervals under-cover (70 % against a 90 % target) when whole applications are held out. Conformal calibration assumes exchangeable data, which leave-one-application-out breaks.
+- Model C's intervals under-cover (79 % against a 90 % target) when whole applications are held out. Conformal calibration assumes exchangeable data, which leave-one-application-out breaks.
 - In simulation, the `no_psi` ablation loses nothing, because neighbour fingerprints already explain the pressure. On real VMs, background load from outside our pods is only visible through PSI, so this ablation must be repeated on AWS.
-- With only two nodes many pods have no better choice, which limits the possible gain.
+- With only two nodes many pods have no better choice, which limits the possible gain. The SLO violation rate did not move, because most pods are already above 1.3× on either node.
+- The *PRISM pick* shown on the Decisions page is the node the extender scored highest. kube-scheduler adds its own resource scores before binding, so the bound node can differ; the Live scheduler page shows both.
 
 ## 11. Cloud deployment (AWS)
 
@@ -258,19 +289,19 @@ cd infra/terraform
 cp terraform.tfvars.example terraform.tfvars   # set name, budget_email, admin_email
 terraform init && terraform plan -out tf.plan && terraform apply tf.plan
 terraform output -json > ../../outputs.json
-# point your DNS name (e.g. nn.example.org) at `terraform output dashboard_ip`
+# point your DNS name (e.g. prism.example.org) at `terraform output dashboard_ip`
 
 # 2. Images: push to GitHub main, and release.yml builds, scans and pushes to GHCR,
 #    then commits the new tags to deploy/k8s/kustomization.yaml.
-#    Before the first push, replace CHANGE-ME / nn.example.org in deploy/ with your repo and domain.
+#    Before the first push, replace CHANGE-ME / prism.example.org in deploy/ with your repo and domain.
 
 # 3. Bootstrap the cluster (once), through SSM. There is no SSH.
 aws ssm start-session --target $(terraform output -raw control_instance_id)
 #   copy outputs.json to the control node, then: git clone <repo> && sudo bash deploy/bootstrap.sh outputs.json
-#   This creates nn-secrets from SSM and installs Argo CD; Argo CD then installs cert-manager,
+#   This creates prism-secrets from SSM and installs Argo CD; Argo CD then installs cert-manager,
 #   kube-prometheus-stack and the application, and runs migrations as a pre-sync Job.
 
-# 4. Use it: https://nn.example.org  (admin password: SSM parameter /<name>/admin_password)
+# 4. Use it: https://prism.example.org  (admin password: SSM parameter /<name>/admin_password)
 #    Real experiments: create experiments with backend "kubernetes" in the dashboard.
 #    Capacity per target (requests/s) goes in workloads.resources.capacity_rps.
 
@@ -290,8 +321,8 @@ Learner Lab notes: IAM roles cannot be created there, so keep `create_iam = fals
 - The Kubernetes measurement backend, `KubeSource` in the predictor and `deploy/bootstrap.sh` have not been run against a cluster. They reuse the original, previously written collector and PromQL code, which also has not yet run on AWS.
 - All model and A/B numbers above come from the simulator.
 
-**Known limitations of V1**
-- On a real cluster, **online A/B** and **placement-outcome measurement** need a load generator per live pod. In V1 they run on the simulated cluster, and real-cluster measurements come from experiment campaigns (`POST /abtests` returns 501 on the Kubernetes backend).
+**Known limitations**
+- On a real cluster, **online A/B** and **placement-outcome measurement** need a load generator per live pod. Here they run on the simulated cluster, and real-cluster measurements come from experiment campaigns (`POST /abtests` returns 501 on the Kubernetes backend).
 - Online Boutique exists only in the simulator. On AWS it must be deployed from the upstream manifests, and its call graph entered as the workload's fingerprint graph.
 - The extender sees one pod at a time, so greedy placement can be suboptimal for batches. Already-running pods are never moved (no descheduler).
 - Model bundles are pickles. They are only loaded from our own versioned bucket, written by the training job.
@@ -311,3 +342,4 @@ Learner Lab notes: IAM roles cannot be created there, so keep `create_iam = fals
 - Three tables were added: `jobs`, `ab_tests` and `refresh_tokens`.
 - The A/B default is 3 neighbours per sequence.
 - The simulator was added for local, testable runs.
+- The simulated cluster used to hold its lock while calling the extender. The extender reads cluster state back from the simulator, so cache misses waited for its 1 s timeout (1–2 s decisions). The lock is now released during the call; decisions take 4–10 ms.

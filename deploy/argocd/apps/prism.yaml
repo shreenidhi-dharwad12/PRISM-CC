@@ -2,10 +2,10 @@
 # Argo CD notices the commit and rolls out (pull-based: no cluster credentials in CI).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
-metadata: {name: noisy-neighbour, namespace: argocd, annotations: {argocd.argoproj.io/sync-wave: "0"}}
+metadata: {name: prism, namespace: argocd, annotations: {argocd.argoproj.io/sync-wave: "0"}}
 spec:
   project: default
-  source: {repoURL: https://github.com/CHANGE-ME/noisy-neighbour-scheduler.git, targetRevision: main, path: deploy/k8s}
+  source: {repoURL: https://github.com/vaishnavi-212/PRISM.git, targetRevision: main, path: deploy/k8s}
   destination: {server: https://kubernetes.default.svc}
   syncPolicy:
     automated: {prune: true, selfHeal: true}

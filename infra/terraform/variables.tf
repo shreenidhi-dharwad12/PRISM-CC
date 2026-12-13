@@ -12,7 +12,7 @@ variable "environment" {
 variable "name" {
   description = "Prefix for resource names and the S3 bucket (lowercase, unique per team)"
   type        = string
-  default     = "nn-lab"
+  default     = "prism-lab"
 }
 
 variable "vpc_cidr" {

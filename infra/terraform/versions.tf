@@ -6,7 +6,7 @@ terraform {
   }
   # Remote state (recommended for a team). Create the bucket once, then uncomment:
   # backend "s3" {
-  #   bucket  = "nn-terraform-state-<team>"
+  #   bucket  = "prism-terraform-state-<team>"
   #   key     = "lab/terraform.tfstate"
   #   region  = "us-east-1"
   #   encrypt = true
@@ -16,6 +16,6 @@ terraform {
 provider "aws" {
   region = var.region
   default_tags {
-    tags = { Project = "noisy-neighbour-scheduler", Environment = var.environment, ManagedBy = "terraform" }
+    tags = { Project = "prism-scheduler", Environment = var.environment, ManagedBy = "terraform" }
   }
 }

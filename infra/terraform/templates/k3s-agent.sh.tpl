@@ -9,5 +9,5 @@ fi
 until curl -ks https://${server_ip}:6443/ping >/dev/null; do sleep 5; done
 curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="${k3s_version}" K3S_URL="https://${server_ip}:6443" K3S_TOKEN="${token}" sh -s - agent \
   --node-name ${node_name} \
-  --node-label nn.lab/role=${role} \
-  --node-label nn.lab/instance-type=${instance_type}
+  --node-label prism.lab/role=${role} \
+  --node-label prism.lab/instance-type=${instance_type}

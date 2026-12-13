@@ -56,7 +56,7 @@ def test_workloads_are_hardened_and_on_the_control_node():
         if d["kind"] not in ("Deployment", "Job"):
             continue
         spec = d["spec"]["template"]["spec"]
-        assert spec.get("nodeSelector", {}).get("nn.lab/role") == "control", f"{f} {d['metadata']['name']}"
+        assert spec.get("nodeSelector", {}).get("prism.lab/role") == "control", f"{f} {d['metadata']['name']}"
         assert spec.get("securityContext", {}).get("runAsNonRoot") is True, d["metadata"]["name"]
         for c in spec["containers"]:
             assert c["securityContext"]["allowPrivilegeEscalation"] is False
@@ -65,23 +65,23 @@ def test_workloads_are_hardened_and_on_the_control_node():
 
 def test_secrets_are_not_in_configmaps():
     for _, d in docs():
-        if d["kind"] == "ConfigMap" and d["metadata"]["name"] == "nn-config":
+        if d["kind"] == "ConfigMap" and d["metadata"]["name"] == "prism-config":
             for k in d["data"]:
                 assert not re.search("SECRET|PASSWORD|DATABASE_URL", k), k
 
 
 def test_scheduler_extender_points_at_the_predictor_and_fails_open():
-    cm = next(d for _, d in docs() if d["kind"] == "ConfigMap" and d["metadata"]["name"] == "nn-scheduler-config")
+    cm = next(d for _, d in docs() if d["kind"] == "ConfigMap" and d["metadata"]["name"] == "prism-scheduler-config")
     cfg = yaml.safe_load(cm["data"]["config.yaml"])
     ext = cfg["extenders"][0]
-    assert cfg["profiles"][0]["schedulerName"] == "noisy-neighbour-scheduler"
+    assert cfg["profiles"][0]["schedulerName"] == "prism-scheduler"
     assert ext["ignorable"] is True and ext["httpTimeout"] == "2s" and ext["weight"] == 5
-    assert ext["urlPrefix"].startswith("http://nn-predictor.nn-system.svc.cluster.local:8000/")
-    svc = next(d for _, d in docs() if d["kind"] == "Service" and d["metadata"]["name"] == "nn-predictor")
+    assert ext["urlPrefix"].startswith("http://prism-predictor.prism-system.svc.cluster.local:8000/")
+    svc = next(d for _, d in docs() if d["kind"] == "Service" and d["metadata"]["name"] == "prism-predictor")
     assert svc["spec"]["ports"][0]["port"] == 8000
     # the predictor serves <urlPrefix>/<prioritizeVerb>
     from predictor.main import create_app
-    os.environ.setdefault("NN_PREDICTOR_AUTOCREATE", "0")
+    os.environ.setdefault("PRISM_PREDICTOR_AUTOCREATE", "0")
     paths = create_app(start_background=False).openapi()["paths"]
     assert "/" + ext["urlPrefix"].split("/", 3)[3] + "/" + ext["prioritizeVerb"] in paths
 
@@ -89,14 +89,14 @@ def test_scheduler_extender_points_at_the_predictor_and_fails_open():
 def test_default_deny_network_policies():
     pols = [d for _, d in docs() if d["kind"] == "NetworkPolicy"]
     denied = {p["metadata"]["namespace"] for p in pols if p["metadata"]["name"] == "default-deny" and p["spec"]["podSelector"] == {}}
-    assert {"nn-system", "nn-lab"} <= denied
+    assert {"prism-system", "prism-lab"} <= denied
 
 
 def test_high_availability_for_the_scheduling_path():
     kinds = {(d["kind"], d["metadata"]["name"]) for _, d in docs()}
-    for name in ("nn-api", "nn-predictor"):
+    for name in ("prism-api", "prism-predictor"):
         assert ("HorizontalPodAutoscaler", name) in kinds and ("PodDisruptionBudget", name) in kinds
-    pred = next(d for _, d in docs() if d["kind"] == "Deployment" and d["metadata"]["name"] == "nn-predictor")
+    pred = next(d for _, d in docs() if d["kind"] == "Deployment" and d["metadata"]["name"] == "prism-predictor")
     assert pred["spec"]["replicas"] >= 2
 
 
@@ -130,18 +130,18 @@ def test_terraform_security_and_cost_rules():
 def test_user_data_labels_match_what_the_code_reads():
     srv = open(os.path.join(ROOT, "infra", "terraform", "templates", "k3s-server.sh.tpl")).read()
     agt = open(os.path.join(ROOT, "infra", "terraform", "templates", "k3s-agent.sh.tpl")).read()
-    assert "nn.lab/role=control" in srv and "nn.lab/control=true:NoSchedule" in srv
+    assert "prism.lab/role=control" in srv and "prism.lab/control=true:NoSchedule" in srv
     assert "--disable traefik" not in srv            # Traefik is the ingress
-    assert "nn.lab/role=${role}" in agt and "nn.lab/instance-type" in agt
+    assert "prism.lab/role=${role}" in agt and "prism.lab/instance-type" in agt
 
 
 def test_compose_stack():
     c = yaml.safe_load(open(os.path.join(ROOT, "docker-compose.yml")))
     assert {"postgres", "s3", "migrate", "api", "worker", "predictor", "simcluster", "web"} == set(c["services"])
     env = dict(line.split("=", 1) for line in open(os.path.join(ROOT, ".env.compose")) if "=" in line and not line.startswith("#"))
-    assert env["NN_S3_ENDPOINT"].strip() == "http://s3:9000"
+    assert env["PRISM_S3_ENDPOINT"].strip() == "http://s3:9000"
 
 
-@pytest.mark.parametrize("path", ["deploy/argocd/root.yaml", "deploy/argocd/apps/noisy-neighbour.yaml", "deploy/monitoring/values.yaml"])
+@pytest.mark.parametrize("path", ["deploy/argocd/root.yaml", "deploy/argocd/apps/prism.yaml", "deploy/monitoring/values.yaml"])
 def test_gitops_files_parse(path):
     assert list(yaml.safe_load_all(open(os.path.join(ROOT, path))))

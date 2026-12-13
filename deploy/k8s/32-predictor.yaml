@@ -2,15 +2,15 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: nn-predictor
-  namespace: nn-system
+  name: prism-predictor
+  namespace: prism-system
   labels:
-    app: nn-predictor
+    app: prism-predictor
 spec:
   replicas: 2
   selector:
     matchLabels:
-      app: nn-predictor
+      app: prism-predictor
   strategy:
     type: RollingUpdate
     rollingUpdate:
@@ -19,27 +19,27 @@ spec:
   template:
     metadata:
       labels:
-        app: nn-predictor
-        app.kubernetes.io/part-of: noisy-neighbour
+        app: prism-predictor
+        app.kubernetes.io/part-of: prism
       annotations:
         prometheus.io/scrape: 'true'
         prometheus.io/port: '8000'
     spec:
-      serviceAccountName: nn-predictor
+      serviceAccountName: prism-predictor
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
         seccompProfile:
           type: RuntimeDefault
       nodeSelector:
-        nn.lab/role: control
+        prism.lab/role: control
       tolerations:
-      - key: nn.lab/control
+      - key: prism.lab/control
         operator: Exists
         effect: NoSchedule
       containers:
-      - name: nn-predictor
-        image: ghcr.io/change-me/nn-backend:latest
+      - name: prism-predictor
+        image: ghcr.io/change-me/prism-backend:latest
         command:
         - uvicorn
         - predictor.main:app
@@ -52,9 +52,9 @@ spec:
         - '*'
         envFrom:
         - configMapRef:
-            name: nn-config
+            name: prism-config
         - secretRef:
-            name: nn-secrets
+            name: prism-secrets
         env: []
         resources:
           requests:
@@ -92,13 +92,13 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: nn-predictor
-  namespace: nn-system
+  name: prism-predictor
+  namespace: prism-system
   labels:
-    app: nn-predictor
+    app: prism-predictor
 spec:
   selector:
-    app: nn-predictor
+    app: prism-predictor
   ports:
   - name: http
     port: 8000
@@ -107,13 +107,13 @@ spec:
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
-  name: nn-predictor
-  namespace: nn-system
+  name: prism-predictor
+  namespace: prism-system
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
-    name: nn-predictor
+    name: prism-predictor
   minReplicas: 2
   maxReplicas: 4
   metrics:
@@ -127,10 +127,10 @@ spec:
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
-  name: nn-predictor
-  namespace: nn-system
+  name: prism-predictor
+  namespace: prism-system
 spec:
   minAvailable: 1
   selector:
     matchLabels:
-      app: nn-predictor
+      app: prism-predictor

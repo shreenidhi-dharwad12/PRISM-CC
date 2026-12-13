@@ -10,8 +10,8 @@ if [ ! -e /proc/pressure/cpu ]; then
 fi
 curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="${k3s_version}" K3S_TOKEN="${token}" sh -s - server \
   --node-name ${node_name} \
-  --node-label nn.lab/role=control \
-  --node-label nn.lab/instance-type=${instance_type} \
-  --node-taint nn.lab/control=true:NoSchedule \
+  --node-label prism.lab/role=control \
+  --node-label prism.lab/instance-type=${instance_type} \
+  --node-taint prism.lab/control=true:NoSchedule \
   --secrets-encryption \
   --write-kubeconfig-mode 0600

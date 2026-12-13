@@ -32,7 +32,7 @@ migrate:
 	PYTHONPATH=src alembic upgrade head
 
 seed:
-	PYTHONPATH=src python -m nncore.seed --demo-users
+	PYTHONPATH=src python -m prism_core.seed --demo-users
 
 compose:            ## all services in containers (local private cloud)
 	docker compose up --build

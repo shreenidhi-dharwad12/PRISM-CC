@@ -10,7 +10,7 @@ spec:
     helm:
       values: |
         crds: {enabled: true}
-        nodeSelector: {nn.lab/role: control}
-        tolerations: [{key: nn.lab/control, operator: Exists, effect: NoSchedule}]
+        nodeSelector: {prism.lab/role: control}
+        tolerations: [{key: prism.lab/control, operator: Exists, effect: NoSchedule}]
   destination: {server: https://kubernetes.default.svc, namespace: cert-manager}
   syncPolicy: {automated: {prune: true, selfHeal: true}, syncOptions: [CreateNamespace=true]}
