@@ -1,6 +1,6 @@
 output "region" { value = var.region }
 output "dashboard_ip" {
-  description = "Point your DNS name (e.g. nn.example.org) at this Elastic IP"
+  description = "Point your DNS name (e.g. prism.example.org) at this Elastic IP"
   value       = aws_eip.control.public_ip
 }
 output "control_instance_id" { value = aws_instance.control.id }

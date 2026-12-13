@@ -20,8 +20,8 @@ resource "aws_db_instance" "pg" {
   allocated_storage          = 20
   storage_type               = "gp3"
   storage_encrypted          = true
-  db_name                    = "nn"
-  username                   = "nn"
+  db_name                    = "prism"
+  username                   = "prism"
   password                   = random_password.db.result
   db_subnet_group_name       = aws_db_subnet_group.db.name
   vpc_security_group_ids     = [aws_security_group.db.id]
