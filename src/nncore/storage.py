@@ -31,8 +31,10 @@ class ObjectStore:
 
     @staticmethod
     def key_of(uri: str) -> str:
-        assert uri.startswith("s3://"), uri
-        return uri.split("/", 3)[3]
+        parts = uri.split("/", 3)
+        if not uri.startswith("s3://") or len(parts) != 4 or not parts[2] or not parts[3]:
+            raise ValueError("Invalid S3 URI")
+        return parts[3]
 
     def ensure_bucket(self) -> None:
         try:
