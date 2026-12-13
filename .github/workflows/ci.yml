@@ -9,11 +9,11 @@ jobs:
     services:
       postgres:
         image: postgres:16
-        env: {POSTGRES_USER: nn, POSTGRES_PASSWORD: nn, POSTGRES_DB: nn_test}
+        env: {POSTGRES_USER: prism, POSTGRES_PASSWORD: prism, POSTGRES_DB: prism_test}
         ports: ["5432:5432"]
-        options: --health-cmd "pg_isready -U nn" --health-interval 5s --health-retries 20
+        options: --health-cmd "pg_isready -U prism" --health-interval 5s --health-retries 20
     env:
-      NN_TEST_DATABASE_URL: postgresql+psycopg://nn:nn@localhost:5432/nn_test
+      PRISM_TEST_DATABASE_URL: postgresql+psycopg://prism:prism@localhost:5432/prism_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -24,9 +24,9 @@ jobs:
       - name: tests
         run: pytest -q
       - name: migrations apply and roll back cleanly
-        env: {NN_DATABASE_URL: postgresql+psycopg://nn:nn@localhost:5432/nn_test}
+        env: {PRISM_DATABASE_URL: postgresql+psycopg://prism:prism@localhost:5432/prism_test}
         run: |
-          psql postgresql://nn:nn@localhost:5432/nn_test -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
+          psql postgresql://prism:prism@localhost:5432/prism_test -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
           alembic upgrade head && alembic downgrade base && alembic upgrade head
 
   web:

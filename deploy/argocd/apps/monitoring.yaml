@@ -8,7 +8,7 @@ spec:
       chart: kube-prometheus-stack
       targetRevision: 65.*
       helm: {releaseName: kps, valueFiles: [$values/deploy/monitoring/values.yaml]}
-    - {repoURL: https://github.com/CHANGE-ME/noisy-neighbour-scheduler.git, targetRevision: main, ref: values}
+    - {repoURL: https://github.com/vaishnavi-212/PRISM.git, targetRevision: main, ref: values}
   destination: {server: https://kubernetes.default.svc, namespace: monitoring}
   syncPolicy:
     automated: {prune: true, selfHeal: true}

@@ -11,32 +11,32 @@ kubeProxy: {enabled: false}
 # keep the monitoring stack off the experiment nodes so it never adds interference there
 global: {}
 prometheusOperator:
-  nodeSelector: {nn.lab/role: control}
-  tolerations: [{key: nn.lab/control, operator: Exists, effect: NoSchedule}]
+  nodeSelector: {prism.lab/role: control}
+  tolerations: [{key: prism.lab/control, operator: Exists, effect: NoSchedule}]
 
 alertmanager:
   enabled: true
   alertmanagerSpec:
-    nodeSelector: {nn.lab/role: control}
-    tolerations: [{key: nn.lab/control, operator: Exists, effect: NoSchedule}]
+    nodeSelector: {prism.lab/role: control}
+    tolerations: [{key: prism.lab/control, operator: Exists, effect: NoSchedule}]
 
 grafana:
   enabled: true
-  nodeSelector: {nn.lab/role: control}
-  tolerations: [{key: nn.lab/control, operator: Exists, effect: NoSchedule}]
+  nodeSelector: {prism.lab/role: control}
+  tolerations: [{key: prism.lab/control, operator: Exists, effect: NoSchedule}]
   # reach it with: kubectl -n monitoring port-forward svc/kps-grafana 3000:80 (through SSM)
   sidecar: {dashboards: {enabled: true, searchNamespace: ALL}}
 
 kube-state-metrics:
-  nodeSelector: {nn.lab/role: control}
-  tolerations: [{key: nn.lab/control, operator: Exists, effect: NoSchedule}]
-  metricLabelsAllowlist: ["nodes=[nn.lab/role]"]
+  nodeSelector: {prism.lab/role: control}
+  tolerations: [{key: prism.lab/control, operator: Exists, effect: NoSchedule}]
+  metricLabelsAllowlist: ["nodes=[prism.lab/role]"]
 
 prometheus:
   service: {type: ClusterIP}      # not exposed publicly
   prometheusSpec:
-    nodeSelector: {nn.lab/role: control}
-    tolerations: [{key: nn.lab/control, operator: Exists, effect: NoSchedule}]
+    nodeSelector: {prism.lab/role: control}
+    tolerations: [{key: prism.lab/control, operator: Exists, effect: NoSchedule}]
     scrapeInterval: 10s
     evaluationInterval: 30s
     retention: 15d
