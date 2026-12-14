@@ -36,7 +36,7 @@ spec:
         effect: NoSchedule
       containers:
       - name: prism-web
-        image: ghcr.io/change-me/prism-web:latest
+        image: ghcr.io/vaishnavi-212/prism-web:latest
         resources:
           requests:
             cpu: 50m

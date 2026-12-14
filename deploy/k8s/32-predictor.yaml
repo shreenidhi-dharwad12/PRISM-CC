@@ -39,7 +39,7 @@ spec:
         effect: NoSchedule
       containers:
       - name: prism-predictor
-        image: ghcr.io/change-me/prism-backend:latest
+        image: ghcr.io/vaishnavi-212/prism-backend:latest
         command:
         - uvicorn
         - predictor.main:app

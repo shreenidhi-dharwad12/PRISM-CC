@@ -39,7 +39,7 @@ spec:
         effect: NoSchedule
       containers:
       - name: prism-api
-        image: ghcr.io/change-me/prism-backend:latest
+        image: ghcr.io/vaishnavi-212/prism-backend:latest
         command:
         - uvicorn
         - api.main:app

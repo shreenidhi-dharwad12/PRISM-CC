@@ -15,5 +15,5 @@ data:
   PRISM_K8S_SYSTEM_NAMESPACE: prism-system
   PRISM_CORS_ORIGINS: https://prism.example.org
   AWS_DEFAULT_REGION: us-east-1
-  PRISM_WORKER_IMAGE: ghcr.io/change-me/prism-backend:latest
+  PRISM_WORKER_IMAGE: ghcr.io/vaishnavi-212/prism-backend:latest
   PRISM_LOG_LEVEL: INFO
