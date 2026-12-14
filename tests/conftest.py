@@ -1,7 +1,7 @@
-import secrets
-
 """Test setup: a real PostgreSQL database (PRISM_TEST_DATABASE_URL) and S3 mocked in-process by moto."""
+
 import os
+import secrets
 
 os.environ.setdefault("PRISM_TEST_DATABASE_URL", "postgresql+psycopg://prism:prism@localhost:5432/prism_test")
 os.environ["PRISM_DATABASE_URL"] = os.environ["PRISM_TEST_DATABASE_URL"]
