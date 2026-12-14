@@ -1,56 +1,138 @@
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import {
+  Activity, BarChart3, Boxes, BrainCircuit, Cpu, Database, FlaskConical, GitCompareArrows, LayoutDashboard,
+  ListChecks, LogOut, Menu, Moon, Radar, ShieldCheck, Sun, Workflow, X,
+} from "lucide-react";
 import { api, auth } from "../api/client";
 import { useLive } from "../hooks/useLive";
 import { useAuth } from "../hooks/useAuth";
+import { setTheme, useTheme } from "../hooks/useTheme";
+import { Logo } from "./ui";
 
-const NAV = [
-  ["/", "Overview"], ["/workloads", "Workloads"], ["/experiments", "Experiments"], ["/runs", "Runs"],
-  ["/datasets", "Datasets"], ["/models", "Models"], ["/scheduler", "Live scheduler"], ["/decisions", "Decisions"],
-  ["/evaluation", "Online A/B"], ["/jobs", "Jobs"], ["/admin", "Admin"],
-] as const;
+type Item = { to: string; label: string; icon: typeof Activity; admin?: boolean };
+const GROUPS: { title: string; items: Item[] }[] = [
+  { title: "", items: [{ to: "/", label: "Overview", icon: LayoutDashboard }] },
+  { title: "Lab", items: [
+    { to: "/workloads", label: "Workloads", icon: Boxes },
+    { to: "/experiments", label: "Experiments", icon: FlaskConical },
+    { to: "/runs", label: "Runs", icon: BarChart3 },
+    { to: "/datasets", label: "Datasets", icon: Database },
+  ] },
+  { title: "Intelligence", items: [{ to: "/models", label: "Models", icon: BrainCircuit }] },
+  { title: "Scheduling", items: [
+    { to: "/scheduler", label: "Live scheduler", icon: Workflow },
+    { to: "/decisions", label: "Decisions", icon: Radar },
+    { to: "/evaluation", label: "Online A/B", icon: GitCompareArrows },
+  ] },
+  { title: "System", items: [
+    { to: "/jobs", label: "Jobs", icon: ListChecks },
+    { to: "/admin", label: "Admin", icon: ShieldCheck, admin: true },
+  ] },
+];
+const ALL = GROUPS.flatMap((g) => g.items);
+
+function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+  const user = useAuth();
+  const nav = useNavigate();
+  return (
+    <div className="flex h-full flex-col bg-side text-side-ink">
+      <div className="flex items-center gap-2.5 px-5 pb-5 pt-5">
+        <Logo size={30} />
+        <div>
+          <div className="text-[16px] font-bold tracking-[0.12em] text-white">PRISM</div>
+          <div className="text-[10.5px] leading-tight text-side-ink/70">interference-aware scheduling</div>
+        </div>
+      </div>
+      <div className="spectrum-bar mx-5 mb-3 h-[2px] rounded-full opacity-70" />
+      <nav className="flex-1 overflow-y-auto px-3 pb-4">
+        {GROUPS.map((g) => {
+          const items = g.items.filter((i) => !i.admin || user?.role === "admin");
+          if (!items.length) return null;
+          return (
+            <div key={g.title || "top"} className="mt-3">
+              {g.title && <div className="px-3 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-side-ink/45">{g.title}</div>}
+              {items.map(({ to, label, icon: Icon }) => (
+                <NavLink key={to} to={to} end={to === "/"} onClick={onNavigate}
+                  className={({ isActive }) => `group relative mb-0.5 flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] transition ${isActive ? "bg-white/10 font-medium text-white" : "hover:bg-white/5 hover:text-white"}`}>
+                  {({ isActive }) => (<>
+                    {isActive && <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-gradient-to-b from-[#8b5cf6] to-[#42a5f5]" />}
+                    <Icon size={17} strokeWidth={isActive ? 2.2 : 1.8} className={isActive ? "text-[#a5b4fc]" : "opacity-75 group-hover:opacity-100"} />
+                    {label}
+                  </>)}
+                </NavLink>
+              ))}
+            </div>
+          );
+        })}
+      </nav>
+      <div className="border-t border-white/10 p-3">
+        <div className="flex items-center gap-2.5 rounded-lg px-2 py-2">
+          <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#8b5cf6] to-[#42a5f5] text-[12px] font-bold uppercase text-white">{user?.email?.[0] ?? "?"}</div>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[12.5px] text-white">{user?.email}</div>
+            <div className="text-[11px] capitalize text-side-ink/60">{user?.role}</div>
+          </div>
+          <button className="rounded-md p-1.5 text-side-ink/70 hover:bg-white/10 hover:text-white" title="Log out" aria-label="Log out"
+            onClick={async () => { await auth.logout(); nav("/login"); }}>
+            <LogOut size={16} /><span className="sr-only">Log out</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function Layout() {
-  const user = useAuth();
   const { connected } = useLive();
-  const nav = useNavigate();
+  const theme = useTheme();
+  const loc = useLocation();
+  const [mobile, setMobile] = useState(false);
   const info = useQuery({ queryKey: ["predictor"], queryFn: () => api.get<any>("/predictor/info"), refetchInterval: 30000 });
+  const meta = useQuery({ queryKey: ["meta"], queryFn: () => api.get<any>("/meta"), staleTime: Infinity });
   const model = info.data?.active_model;
+  const current = ALL.find((i) => (i.to === "/" ? loc.pathname === "/" : loc.pathname.startsWith(i.to)));
+  useEffect(() => { document.title = `${current?.label ?? "PRISM"} · PRISM`; }, [current]);
+  const simulated = meta.data?.cluster_backend === "sim";
+
   return (
-    <div className="flex min-h-screen">
-      <aside className="w-[210px] shrink-0 bg-ink py-4 text-[#c9ccd1] max-md:hidden">
-        <div className="mb-2 border-b border-[#353a40] px-5 pb-4">
-          <div className="text-[15px] font-bold text-white">noisy-neighbour</div>
-          <div className="text-[11px] text-[#8b9096]">interference-aware scheduling</div>
+    <div className="flex min-h-screen bg-bg">
+      <div className="w-[236px] shrink-0 bg-side max-lg:hidden"><aside className="sticky top-0 h-screen"><Sidebar /></aside></div>
+      {mobile && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setMobile(false)} />
+          <div className="relative h-full w-[260px] animate-in"><Sidebar onNavigate={() => setMobile(false)} /></div>
         </div>
-        <nav>
-          {NAV.filter(([p]) => p !== "/admin" || user?.role === "admin").map(([path, label]) => (
-            <NavLink key={path} to={path} end={path === "/"}
-              className={({ isActive }) => `block px-5 py-2 ${isActive ? "border-l-[3px] border-accent bg-[#2d333a] pl-[17px] text-white" : "hover:text-white"}`}>
-              {label}
-            </NavLink>
-          ))}
-        </nav>
-      </aside>
+      )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-[54px] items-center justify-between border-b border-line bg-white px-6">
-          <select className="input w-auto md:hidden" onChange={(e) => nav(e.target.value)} aria-label="navigate">
-            {NAV.filter(([p]) => p !== "/admin" || user?.role === "admin").map(([p, l]) => <option key={p} value={p}>{l}</option>)}
-          </select>
-          <div className="max-md:hidden" />
-          <div className="flex items-center gap-4 text-muted">
-            <span className={connected ? "text-good" : "text-warn"}>
-              <span className={`mr-1.5 inline-block h-2 w-2 rounded-full ${connected ? "bg-good" : "bg-warn"}`} />
+        <header className="sticky top-0 z-30 flex h-[58px] items-center justify-between gap-3 border-b border-line bg-panel/80 px-6 backdrop-blur-md max-sm:px-3">
+          <div className="flex items-center gap-3">
+            <button className="btn btn-ghost btn-sm lg:hidden" onClick={() => setMobile(true)} aria-label="menu">{mobile ? <X size={18} /> : <Menu size={18} />}</button>
+            <div className="flex items-center gap-2 text-[13px] text-muted">
+              <span className="max-sm:hidden">PRISM</span><span className="text-faint max-sm:hidden">/</span>
+              <span className="font-medium text-ink">{current?.label ?? ""}</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {simulated && <span className="tag tag-warn max-md:hidden" title="The cluster is the built-in simulator. On AWS the same pages show the real k3s nodes."><Cpu size={12} />simulated cluster</span>}
+            <span className={`tag ${model ? "tag-accent" : ""} max-sm:hidden`} title="Model currently used by the scheduler extender">
+              <BrainCircuit size={12} />{model ? `model ${model.family} · ${model.name} #${model.version}` : info.data?.error ? "predictor offline" : "no active model"}
+            </span>
+            <span className={`tag ${connected ? "tag-ok" : "tag-warn"}`} title="WebSocket event stream">
+              <span className="relative flex h-2 w-2">
+                {connected && <span className="absolute inline-flex h-full w-full rounded-full bg-current opacity-60 pulse-ring" />}
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-current" />
+              </span>
               {connected ? "Live" : "Reconnecting"}
             </span>
-            <span className="rounded-full border border-[#d0d7de] px-2.5 py-0.5 text-[12px]">
-              Active model: {model ? `${model.family} v${model.version}` : info.data?.error ? "predictor offline" : "none"}
-            </span>
-            <span>{user?.email} · {user?.role}</span>
-            <button className="btn" onClick={async () => { await auth.logout(); nav("/login"); }}>Log out</button>
+            <button className="btn btn-ghost btn-sm" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="toggle theme" title="Toggle dark mode">
+              {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
+            </button>
           </div>
         </header>
-        <main className="p-6"><Outlet /></main>
+        <main className="mx-auto w-full max-w-[1480px] flex-1 p-6 max-sm:p-3" key={loc.pathname}><Outlet /></main>
+        <footer className="px-6 pb-5 text-[11.5px] text-faint">PRISM · Predictive Interference-aware Scheduling for Multi-tenant clusters</footer>
       </div>
     </div>
   );

@@ -4,7 +4,7 @@ import { ApiError, can } from "../api/client";
 
 describe("formatting", () => {
   it("formats slowdowns, percentages and missing values", () => {
-    expect(fmt.x(1.234)).toBe("1.23x");
+    expect(fmt.x(1.234)).toBe("1.23×");
     expect(fmt.pct(0.905)).toBe("90.5%");
     expect(fmt.x(null)).toBe("—");
     expect(fmt.ms(3.14159)).toBe("3.14 ms");

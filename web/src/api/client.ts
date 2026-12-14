@@ -6,7 +6,7 @@ export interface User { id: string; email: string; role: Role; is_active: boolea
 interface Tokens { access_token: string; refresh_token: string; expires_in: number; user: User }
 
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "";
-const KEY = "nn.session";
+const KEY = "prism.session";
 
 export class ApiError extends Error {
   status: number;
