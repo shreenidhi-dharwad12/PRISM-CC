@@ -8,9 +8,9 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select, text
 
-from nncore.db import engine, session_scope
-from nncore.models import Job, SchedulingDecision
 from predictor.main import create_app, to_score
+from prism_core.db import engine, session_scope
+from prism_core.models import Job, SchedulingDecision
 from worker import main as W
 
 
@@ -83,7 +83,7 @@ class FakeSource:
 
 
 def _args(workload="redis", nodes=("exp-1", "exp-2"), lf="0.6"):
-    return {"Pod": {"metadata": {"name": f"p-{uuid.uuid4().hex[:5]}", "uid": "u1", "labels": {"nn/workload": workload, "nn/load-frac": lf}}},
+    return {"Pod": {"metadata": {"name": f"p-{uuid.uuid4().hex[:5]}", "uid": "u1", "labels": {"prism/workload": workload, "prism/load-frac": lf}}},
             "NodeNames": list(nodes)}
 
 
@@ -125,7 +125,7 @@ def test_predictor_prefers_the_quiet_node(predictor):
     assert info["active_model"]["family"] in "ABCD"
     ex = c.post("/explain", json={"workload": "probe-mem", "load_frac": 0.6}).json()
     assert {x["node"] for x in ex["candidates"]} == {"exp-1", "exp-2"}
-    assert "nn_extender_decisions_total" in c.get("/metrics").text
+    assert "prism_extender_decisions_total" in c.get("/metrics").text
 
 
 def test_unknown_workload_falls_back(predictor):

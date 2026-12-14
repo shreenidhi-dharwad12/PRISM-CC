@@ -1,27 +1,27 @@
-"""Test setup: a real PostgreSQL database (NN_TEST_DATABASE_URL) and S3 mocked in-process by moto."""
+"""Test setup: a real PostgreSQL database (PRISM_TEST_DATABASE_URL) and S3 mocked in-process by moto."""
 import os
 
-os.environ.setdefault("NN_TEST_DATABASE_URL", "postgresql+psycopg://nn:nn@localhost:5432/nn_test")
-os.environ["NN_DATABASE_URL"] = os.environ["NN_TEST_DATABASE_URL"]
+os.environ.setdefault("PRISM_TEST_DATABASE_URL", "postgresql+psycopg://prism:prism@localhost:5432/prism_test")
+os.environ["PRISM_DATABASE_URL"] = os.environ["PRISM_TEST_DATABASE_URL"]
 os.environ.update({"AWS_ACCESS_KEY_ID": "test", "AWS_SECRET_ACCESS_KEY": "test", "AWS_DEFAULT_REGION": "us-east-1",
-                   "NN_S3_BUCKET": "nn-test", "NN_S3_ENDPOINT": "", "NN_CLUSTER_BACKEND": "sim",
-                   "NN_JWT_SECRET": "test-secret-0123456789abcdef0123456789", "NN_ADMIN_EMAIL": "admin@nn.local",
-                   "NN_ADMIN_PASSWORD": "admin-pass-123", "NN_DISABLE_EVENTS": "1", "NN_PREDICTOR_AUTOCREATE": "0",
-                   "NN_SIMCLUSTER_AUTOCREATE": "0", "NN_PREDICTOR_URL": "http://127.0.0.1:9", "NN_SIM_SECONDS_PER_RUN": "0"})
+                   "PRISM_S3_BUCKET": "prism-test", "PRISM_S3_ENDPOINT": "", "PRISM_CLUSTER_BACKEND": "sim",
+                   "PRISM_JWT_SECRET": "test-secret-0123456789abcdef0123456789", "PRISM_ADMIN_EMAIL": "admin@prism.local",
+                   "PRISM_ADMIN_PASSWORD": "admin-pass-123", "PRISM_DISABLE_EVENTS": "1", "PRISM_PREDICTOR_AUTOCREATE": "0",
+                   "PRISM_SIMCLUSTER_AUTOCREATE": "0", "PRISM_PREDICTOR_URL": "http://127.0.0.1:9", "PRISM_SIM_SECONDS_PER_RUN": "0"})
 
 import pytest  # noqa: E402
 from moto import mock_aws  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
-from nncore.db import engine, reset_engine  # noqa: E402
-from nncore.models import Base  # noqa: E402
-from nncore.settings import reset_settings  # noqa: E402
+from prism_core.db import engine, reset_engine  # noqa: E402
+from prism_core.models import Base  # noqa: E402
+from prism_core.settings import reset_settings  # noqa: E402
 
 
 @pytest.fixture(scope="session", autouse=True)
 def aws():
     with mock_aws():
-        from nncore.storage import ObjectStore
+        from prism_core.storage import ObjectStore
         ObjectStore().ensure_bucket()
         yield
 
@@ -33,7 +33,7 @@ def database(aws):
     with engine().begin() as c:
         c.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public;"))
     Base.metadata.create_all(engine())
-    from nncore.seed import seed
+    from prism_core.seed import seed
     seed(demo_users=True, backend="sim")
     yield
     reset_engine()
@@ -58,17 +58,17 @@ def _login(client, email, pw):
 
 @pytest.fixture(scope="session")
 def admin_h(client):
-    return _login(client, "admin@nn.local", "admin-pass-123")
+    return _login(client, "admin@prism.local", "admin-pass-123")
 
 
 @pytest.fixture(scope="session")
 def researcher_h(client):
-    return _login(client, "researcher@nn.local", "researcher-pass")
+    return _login(client, "researcher@prism.local", "researcher-pass")
 
 
 @pytest.fixture(scope="session")
 def viewer_h(client):
-    return _login(client, "viewer@nn.local", "viewer-pass")
+    return _login(client, "viewer@prism.local", "viewer-pass")
 
 
 @pytest.fixture(scope="session")
@@ -101,7 +101,7 @@ def trained(client, researcher_h):
     run_once()
     ds = client.get(f"/api/v1/datasets/{d.json()['id']}", headers=researcher_h).json()
     assert ds["status"] == "ready" and ds["row_count"] == 4 * 2 * 2 * (2 + 5 * 2)
-    assert ds["s3_uri"].startswith("s3://nn-test/datasets/test-v1/")
+    assert ds["s3_uri"].startswith("s3://prism-test/datasets/test-v1/")
 
     m = client.post("/api/v1/models/train", json={"family": "B", "dataset_id": ds["id"]}, headers=researcher_h)
     assert m.status_code == 202 and m.json()["status"] == "training"

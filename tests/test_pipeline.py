@@ -5,11 +5,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from nn_pipeline import bundle
-from nn_pipeline import features as F
-from nn_pipeline.conformal import PageHinkley, upper_offset
-from nn_pipeline.evaluation import metrics, pairwise_accuracy, splits
-from nn_pipeline.models import FAMILIES, make
+from prism_ml import bundle
+from prism_ml import features as F
+from prism_ml.conformal import PageHinkley, upper_offset
+from prism_ml.evaluation import metrics, pairwise_accuracy, splits
+from prism_ml.models import FAMILIES, make
 from runner.backends import SimBackend
 from runner.plan import PlanIn, expand
 

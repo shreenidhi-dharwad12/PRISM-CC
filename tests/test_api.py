@@ -19,7 +19,7 @@ def test_health_and_readiness(client):
 def test_login_failure_is_401_problem_json(client):
     from api.security import login_limiter
     login_limiter.reset()
-    r = client.post(f"{API}/auth/login", json={"email": "admin@nn.local", "password": "wrong"})
+    r = client.post(f"{API}/auth/login", json={"email": "admin@prism.local", "password": "wrong"})
     assert r.status_code == 401
     assert r.headers["content-type"].startswith("application/problem+json")
     body = r.json()
@@ -37,13 +37,13 @@ def test_login_rate_limit(client):
 def test_refresh_token_rotates_and_cannot_be_reused(client):
     from api.security import login_limiter
     login_limiter.reset()
-    t = client.post(f"{API}/auth/login", json={"email": "viewer@nn.local", "password": "viewer-pass"}).json()
+    t = client.post(f"{API}/auth/login", json={"email": "viewer@prism.local", "password": "viewer-pass"}).json()
     r1 = client.post(f"{API}/auth/refresh", json={"refresh_token": t["refresh_token"]})
     assert r1.status_code == 200
     r2 = client.post(f"{API}/auth/refresh", json={"refresh_token": t["refresh_token"]})
     assert r2.status_code == 401
     me = client.get(f"{API}/auth/me", headers={"Authorization": f"Bearer {r1.json()['access_token']}"})
-    assert me.json()["email"] == "viewer@nn.local"
+    assert me.json()["email"] == "viewer@prism.local"
 
 
 def test_requests_without_or_with_bad_token_are_rejected(client):
@@ -56,7 +56,7 @@ def test_expired_token_rejected(client):
 
     import jwt
 
-    from nncore.settings import get_settings
+    from prism_core.settings import get_settings
     tok = jwt.encode({"sub": "00000000-0000-0000-0000-000000000000", "role": "admin", "typ": "access",
                       "exp": datetime.now(UTC) - timedelta(minutes=1)}, get_settings().jwt_secret, algorithm="HS256")
     r = client.get(f"{API}/workloads", headers={"Authorization": f"Bearer {tok}"})
@@ -88,11 +88,11 @@ def test_viewer_can_read(client, viewer_h):
 
 
 def test_admin_user_management(client, admin_h):
-    r = client.post(f"{API}/users", json={"email": "new@nn.local", "password": "short"}, headers=admin_h)
+    r = client.post(f"{API}/users", json={"email": "new@prism.local", "password": "short"}, headers=admin_h)
     assert r.status_code == 422
-    r = client.post(f"{API}/users", json={"email": "New@nn.local", "password": "long-enough-pw", "role": "researcher"}, headers=admin_h)
-    assert r.status_code == 201 and r.json()["email"] == "new@nn.local"
-    assert client.post(f"{API}/users", json={"email": "new@nn.local", "password": "long-enough-pw"}, headers=admin_h).status_code == 409
+    r = client.post(f"{API}/users", json={"email": "New@prism.local", "password": "long-enough-pw", "role": "researcher"}, headers=admin_h)
+    assert r.status_code == 201 and r.json()["email"] == "new@prism.local"
+    assert client.post(f"{API}/users", json={"email": "new@prism.local", "password": "long-enough-pw"}, headers=admin_h).status_code == 409
     uid = r.json()["id"]
     assert client.patch(f"{API}/users/{uid}", json={"is_active": False}, headers=admin_h).json()["is_active"] is False
     me = client.get(f"{API}/auth/me", headers=admin_h).json()
@@ -129,8 +129,8 @@ def test_runs_are_recorded_with_signals_and_slowdowns(client, viewer_h, trained)
 def test_resume_does_not_duplicate_runs(client, researcher_h, trained):
     from sqlalchemy import func, select
 
-    from nncore.db import session_scope
-    from nncore.models import Run
+    from prism_core.db import session_scope
+    from prism_core.models import Run
     eid = trained["experiment"]["id"]
     with session_scope() as s:
         before = s.scalar(select(func.count()).select_from(Run).where(Run.experiment_id == eid))
@@ -221,3 +221,18 @@ def test_unknown_route_is_problem_json(client, viewer_h):
     r = client.get(f"{API}/nope", headers=viewer_h)
     assert r.status_code == 404 and r.json()["title"] == "Not found"
     time.sleep(0)
+
+
+def test_interference_heatmap(client, viewer_h, trained):
+    h = client.get(f"{API}/runs/heatmap?experiment_id={trained['experiment']['id']}", headers=viewer_h).json()
+    assert set(h["targets"]) == {"redis", "probe-cpu", "probe-mem", "ml-infer"}
+    assert len(h["mixes"]) == 5 and len(h["cells"]) == 4 * 5
+    assert all(c["slowdown"] > 0.5 and c["runs"] == 2 * 2 * 2 for c in h["cells"])
+    one = client.get(f"{API}/runs/heatmap?experiment_id={trained['experiment']['id']}&node=exp-1", headers=viewer_h).json()
+    assert all(c["runs"] == 2 * 2 for c in one["cells"])
+
+
+def test_overview_has_activity_and_drift(client, viewer_h, trained):
+    o = client.get(f"{API}/overview", headers=viewer_h).json()
+    assert len(o["activity"]) == 30
+    assert set(o["drift"]) >= {"n", "alarm", "statistic", "threshold"}

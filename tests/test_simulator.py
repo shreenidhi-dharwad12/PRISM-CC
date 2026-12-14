@@ -60,12 +60,12 @@ def test_default_scheduler_spreads_by_requests_and_fits_resources():
 
 def test_extender_is_ignorable_when_unreachable():
     cl = Cluster([{"name": "a", "instance_type": "m5.large"}], "http://127.0.0.1:9", timeout_s=0.2)
-    p = cl.schedule(PodIn(workload="redis", scheduler_name="noisy-neighbour-scheduler"))
+    p = cl.schedule(PodIn(workload="redis", scheduler_name="prism-scheduler"))
     assert p["status"] == "Running" and "extender ignored" in p["note"]
 
 
 def test_service_endpoints(monkeypatch):
-    monkeypatch.setenv("NN_PREDICTOR_URL", "http://127.0.0.1:9")
+    monkeypatch.setenv("PRISM_PREDICTOR_URL", "http://127.0.0.1:9")
     c = TestClient(create_app())
     assert c.get("/healthz").json()["simulated"] is True
     r = c.post("/pods", json={"workload": "redis", "load_frac": 0.6, "name": "r1"})
@@ -74,5 +74,5 @@ def test_service_endpoints(monkeypatch):
     assert c.post("/pods", json={"workload": "nope"}).status_code == 422
     m = c.get("/pods/r1/measure").json()
     assert 0.8 < m["slowdown"] < 1.3
-    assert "nn_sim_node_signal" in c.get("/metrics").text
+    assert "prism_sim_node_signal" in c.get("/metrics").text
     assert c.delete("/pods/r1").status_code == 204
