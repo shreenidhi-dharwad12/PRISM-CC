@@ -19,7 +19,7 @@ spec:
       securityContext: {runAsNonRoot: true, runAsUser: 10001, seccompProfile: {type: RuntimeDefault}}
       containers:
         - name: migrate
-          image: ghcr.io/change-me/prism-backend:latest
+          image: ghcr.io/vaishnavi-212/prism-backend:latest
           command: [sh, -c, "alembic upgrade head && python -m prism_core.seed --backend kubernetes"]
           envFrom: [{configMapRef: {name: prism-config}}, {secretRef: {name: prism-secrets}}]
           securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}

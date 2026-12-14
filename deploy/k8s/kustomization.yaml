@@ -15,7 +15,7 @@ resources:
   - 60-scheduler.yaml
   - 70-monitoring.yaml
 images:
-  - name: ghcr.io/change-me/prism-backend
-    newTag: latest
-  - name: ghcr.io/change-me/prism-web
-    newTag: latest
+  - name: ghcr.io/vaishnavi-212/prism-backend
+    newTag: b10ed58d39204b5d5f259a6241724e783fd37375
+  - name: ghcr.io/vaishnavi-212/prism-web
+    newTag: b10ed58d39204b5d5f259a6241724e783fd37375

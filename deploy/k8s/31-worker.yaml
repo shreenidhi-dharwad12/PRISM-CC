@@ -36,7 +36,7 @@ spec:
         effect: NoSchedule
       containers:
       - name: prism-worker
-        image: ghcr.io/change-me/prism-backend:latest
+        image: ghcr.io/vaishnavi-212/prism-backend:latest
         command:
         - python
         - -m
