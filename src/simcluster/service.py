@@ -6,7 +6,7 @@ scheduling demo when no real cluster is available:
   POST /pods            create a pod; it is scheduled immediately, following kube-scheduler
                         semantics: filter (resources fit), score with NodeResourcesFit
                         (LeastAllocated) + NodeResourcesBalancedAllocation, and - only when
-                        schedulerName is noisy-neighbour-scheduler - call the HTTP extender's
+                        schedulerName is prism-scheduler - call the HTTP extender's
                         prioritize verb with real ExtenderArgs JSON (timeout, ignorable, weight)
   GET  /nodes, /pods    cluster state the predictor reads (like the API server + Prometheus)
   GET  /pods/{n}/measure  latency of a running target pod (placement outcome)
@@ -30,9 +30,9 @@ from pydantic import BaseModel, Field
 
 from .engine import NODE_TYPES, Simulator
 
-log = logging.getLogger("nn.simcluster")
+log = logging.getLogger("prism.simcluster")
 
-NN_SCHEDULER = "noisy-neighbour-scheduler"
+PRISM_SCHEDULER = "prism-scheduler"
 EXTENDER_WEIGHT = 5
 MAX_EXTENDER_PRIORITY = 10
 MAX_NODE_SCORE = 100
@@ -107,8 +107,8 @@ class Cluster:
     def _extender(self, pod: dict, nodes: list[str]) -> tuple[dict[str, int], str | None]:
         if not self.extender_url:
             return {}, "no extender configured"
-        args = {"Pod": {"metadata": {"name": pod["name"], "uid": pod["uid"], "namespace": "nn-lab",
-                                     "labels": {"nn/workload": pod["workload"], "nn/load-frac": str(pod["load_frac"])}},
+        args = {"Pod": {"metadata": {"name": pod["name"], "uid": pod["uid"], "namespace": "prism-lab",
+                                     "labels": {"prism/workload": pod["workload"], "prism/load-frac": str(pod["load_frac"])}},
                         "spec": {"schedulerName": pod["scheduler_name"]}},
                 "NodeNames": nodes}
         try:
@@ -138,9 +138,20 @@ class Cluster:
                 pod["reason"] = "Insufficient cpu or memory on every node"
                 return pod
             scores = self._default_scores(feasible, req)
-            ext, note = ({}, None)
-            if body.scheduler_name == NN_SCHEDULER:
-                ext, note = self._extender(pod, feasible)
+        # The extender is called without holding the lock: it reads /nodes and /pods back
+        # from this service, which would otherwise wait for the lock until its 1 s timeout.
+        ext, note = ({}, None)
+        if body.scheduler_name == PRISM_SCHEDULER:
+            ext, note = self._extender(pod, feasible)
+        with self.lock:
+            if name in self.pods:
+                raise HTTPException(409, f"pod {name} already exists")
+            feasible = [n for n in feasible if self._fits(n, req)]
+            if not feasible:
+                pod["status"] = "Pending"
+                pod["reason"] = "Insufficient cpu or memory on every node"
+                return pod
+            scores = {n: scores[n] for n in feasible}
             totals = {}
             for n in feasible:
                 e = ext.get(n)
@@ -170,9 +181,9 @@ class Cluster:
 
 
 def create_app() -> FastAPI:
-    nodes = parse_nodes(os.environ.get("NN_SIM_NODES", "exp-1=m5.large,exp-2=c5.large"))
-    ext = os.environ.get("NN_PREDICTOR_URL", "http://localhost:8100")
-    cl = Cluster(nodes, ext, float(os.environ.get("NN_EXTENDER_TIMEOUT_S", "2")), int(os.environ.get("NN_SIM_SEED", "0")))
+    nodes = parse_nodes(os.environ.get("PRISM_SIM_NODES", "exp-1=m5.large,exp-2=c5.large"))
+    ext = os.environ.get("PRISM_PREDICTOR_URL", "http://localhost:8100")
+    cl = Cluster(nodes, ext, float(os.environ.get("PRISM_EXTENDER_TIMEOUT_S", "2")), int(os.environ.get("PRISM_SIM_SEED", "0")))
     app = FastAPI(title="nn simulated cluster (LOCAL SIMULATION)", version="1.0.0")
     app.state.cluster = cl
 
@@ -215,17 +226,17 @@ def create_app() -> FastAPI:
 
     @app.get("/metrics", response_class=PlainTextResponse)
     def metrics():
-        lines = ["# HELP nn_sim_node_signal Simulated node signal (PSI, run-queue wait, utilisation)",
-                 "# TYPE nn_sim_node_signal gauge"]
+        lines = ["# HELP prism_sim_node_signal Simulated node signal (PSI, run-queue wait, utilisation)",
+                 "# TYPE prism_sim_node_signal gauge"]
         with cl.lock:
             for n in cl.nodes:
                 v = cl.node_view(n)
                 for k, val in v["signals"].items():
-                    lines.append(f'nn_sim_node_signal{{node="{n}",signal="{k}"}} {val}')
-                lines.append(f'nn_sim_node_pods{{node="{n}"}} {v["pod_count"]}')
+                    lines.append(f'prism_sim_node_signal{{node="{n}",signal="{k}"}} {val}')
+                lines.append(f'prism_sim_node_pods{{node="{n}"}} {v["pod_count"]}')
         return "\n".join(lines) + "\n"
 
     return app
 
 
-app = create_app() if os.environ.get("NN_SIMCLUSTER_AUTOCREATE", "1") == "1" else None
+app = create_app() if os.environ.get("PRISM_SIMCLUSTER_AUTOCREATE", "1") == "1" else None

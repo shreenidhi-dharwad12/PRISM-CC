@@ -1,8 +1,8 @@
 """Online A/B evaluation: the same pod arrival sequence is placed once by the default
-scheduler and once by noisy-neighbour-scheduler, and the measured P99 slowdown of every
+scheduler and once by prism-scheduler, and the measured P99 slowdown of every
 latency-sensitive pod is compared (paired, Wilcoxon signed-rank test).
 
-Runs against the simulated cluster in V1 (the cluster is reset between sequences).
+Runs against the simulated cluster in this build (the cluster is reset between sequences).
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from collections.abc import Callable
 import numpy as np
 from scipy.stats import wilcoxon
 
-from .cluster_client import NN_SCHEDULER, SimClusterClient
+from .cluster_client import PRISM_SCHEDULER, SimClusterClient
 
 DEFAULTS = {
     "sequences": 20,
@@ -42,7 +42,7 @@ def sequence(cfg: dict, k: int) -> list[dict]:
 def run_ab(config: dict | None = None, heartbeat: Callable[[], None] = lambda: None, client=None) -> dict:
     cfg = {**DEFAULTS, **(config or {})}
     cl = client or SimClusterClient()
-    modes = {"default": "default-scheduler", "nn": NN_SCHEDULER}
+    modes = {"default": "default-scheduler", "nn": PRISM_SCHEDULER}
     per_pod = {m: {} for m in modes}
     pending = {m: 0 for m in modes}
     fallbacks = 0

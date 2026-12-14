@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 
 import numpy as np
 
-from nncore.settings import get_settings
+from prism_core.settings import get_settings
 from simcluster.engine import MICRO_STRESSORS, Simulator
 
 from .plan import RunSpec
@@ -47,7 +47,7 @@ class SimBackend(Backend):
 
     def __init__(self, nodes: dict[str, str] | None = None, seed: int = 0, seconds_per_run: float | None = None):
         self.sim = Simulator()
-        spec = os.environ.get("NN_SIM_NODES", "exp-1=m5.large,exp-2=c5.large")
+        spec = os.environ.get("PRISM_SIM_NODES", "exp-1=m5.large,exp-2=c5.large")
         self._nodes = nodes or {p.split("=")[0]: p.split("=")[1] for p in spec.split(",")}
         self.seed = seed
         self.sleep = get_settings().sim_seconds_per_run if seconds_per_run is None else seconds_per_run
@@ -97,13 +97,13 @@ class KubernetesBackend(Backend):
         self.prom = Prometheus(s.prometheus_url)
         self.cat = Catalog()
         self.capacity = capacity or {}
-        self.data_dir = os.environ.get("NN_RUNNER_DATA_DIR", os.path.join(tempfile.gettempdir(), "nn-runner"))
+        self.data_dir = os.environ.get("PRISM_RUNNER_DATA_DIR", os.path.join(tempfile.gettempdir(), "prism-runner"))
 
     def nodes(self):
         import json
-        out = self.kube.run(["get", "nodes", "-l", "nn.lab/role=experiment", "-o", "json"])
+        out = self.kube.run(["get", "nodes", "-l", "prism.lab/role=experiment", "-o", "json"])
         items = json.loads(out)["items"]
-        return {i["metadata"]["name"]: (i["metadata"]["labels"].get("nn.lab/instance-type") or i["metadata"]["labels"].get("node.kubernetes.io/instance-type", "unknown")) for i in items}
+        return {i["metadata"]["name"]: (i["metadata"]["labels"].get("prism.lab/instance-type") or i["metadata"]["labels"].get("node.kubernetes.io/instance-type", "unknown")) for i in items}
 
     def _runner(self, node: str):
         from .k8s.runner import Runner

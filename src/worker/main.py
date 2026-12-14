@@ -6,7 +6,7 @@
 
 Claiming uses SELECT ... FOR UPDATE SKIP LOCKED so two workers never take the same job.
 A heartbeat is written while a job runs; jobs whose worker died (no heartbeat for
-NN_JOB_STALE_S seconds) are put back in the queue, up to max_attempts.
+PRISM_JOB_STALE_S seconds) are put back in the queue, up to max_attempts.
 """
 from __future__ import annotations
 
@@ -21,16 +21,16 @@ import uuid
 
 from sqlalchemy import text
 
-from nncore import events
-from nncore import logging as nnlog
-from nncore.db import engine, session_scope
-from nncore.models import Job, now
+from prism_core import events
+from prism_core import logging as nnlog
+from prism_core.db import engine, session_scope
+from prism_core.models import Job, now
 
 from .jobs import HANDLERS
 
-log = logging.getLogger("nn.worker")
+log = logging.getLogger("prism.worker")
 WORKER_ID = f"{socket.gethostname()}-{os.getpid()}"
-STALE_S = int(os.environ.get("NN_JOB_STALE_S", "120"))
+STALE_S = int(os.environ.get("PRISM_JOB_STALE_S", "120"))
 
 CLAIM_SQL = text("""
 UPDATE jobs SET status='running', attempts=attempts+1, worker=:w, started_at=now(), heartbeat_at=now()
@@ -115,7 +115,7 @@ def main() -> None:
     ap.add_argument("--job")
     ap.add_argument("--poll", type=float, default=1.0)
     a = ap.parse_args()
-    nnlog.setup(os.environ.get("NN_LOG_LEVEL", "INFO"))
+    nnlog.setup(os.environ.get("PRISM_LOG_LEVEL", "INFO"))
     if a.job:
         row = claim(uuid.UUID(a.job))
         if row:

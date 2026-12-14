@@ -3,16 +3,16 @@ kind: Deployment
 metadata:
   name: {{ name }}
   namespace: {{ namespace }}
-  labels: {app.kubernetes.io/name: {{ app }}, nn.lab/kind: target, nn.lab/run: "{{ run_id }}"}
+  labels: {app.kubernetes.io/name: {{ app }}, prism.lab/kind: target, prism.lab/run: "{{ run_id }}"}
 spec:
   replicas: 1
   selector:
-    matchLabels: {nn.lab/pod: {{ name }}}
+    matchLabels: {prism.lab/pod: {{ name }}}
   template:
     metadata:
-      # nn/workload and nn/load-frac are read by the predictor (scheduler extender)
-      labels: {app.kubernetes.io/name: {{ app }}, nn.lab/pod: {{ name }}, nn.lab/kind: target, nn.lab/run: "{{ run_id }}", nn/workload: {{ app }}, nn/load-frac: "{{ load_frac }}"}
-      annotations: {nn.lab/load-frac: "{{ load_frac }}"}
+      # prism/workload and prism/load-frac are read by the predictor (scheduler extender)
+      labels: {app.kubernetes.io/name: {{ app }}, prism.lab/pod: {{ name }}, prism.lab/kind: target, prism.lab/run: "{{ run_id }}", prism/workload: {{ app }}, prism/load-frac: "{{ load_frac }}"}
+      annotations: {prism.lab/load-frac: "{{ load_frac }}"}
     spec:
 {%- if scheduler_name %}
       schedulerName: {{ scheduler_name }}
@@ -20,7 +20,7 @@ spec:
 {%- if node_name %}
       nodeName: {{ node_name }}
 {%- else %}
-      nodeSelector: {nn.lab/role: experiment}
+      nodeSelector: {prism.lab/role: experiment}
 {%- endif %}
       containers:
         - name: app
@@ -53,7 +53,7 @@ kind: Service
 metadata:
   name: {{ name }}
   namespace: {{ namespace }}
-  labels: {nn.lab/run: "{{ run_id }}"}
+  labels: {prism.lab/run: "{{ run_id }}"}
 spec:
-  selector: {nn.lab/pod: {{ name }}}
+  selector: {prism.lab/pod: {{ name }}}
   ports: [{port: {{ port }}, targetPort: {{ port }}}]

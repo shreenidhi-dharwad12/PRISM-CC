@@ -7,9 +7,9 @@ import time
 
 import httpx
 
-from nncore.settings import get_settings
+from prism_core.settings import get_settings
 
-NN_SCHEDULER = "noisy-neighbour-scheduler"
+PRISM_SCHEDULER = "prism-scheduler"
 
 
 class SimClusterClient:
@@ -29,7 +29,7 @@ class SimClusterClient:
         r.raise_for_status()
         return r.json()
 
-    def create_pod(self, workload: str, load_frac: float = 0.6, scheduler: str = NN_SCHEDULER, name: str | None = None) -> dict:
+    def create_pod(self, workload: str, load_frac: float = 0.6, scheduler: str = PRISM_SCHEDULER, name: str | None = None) -> dict:
         r = self.http.post(f"{self.url}/pods", json={"workload": workload, "load_frac": load_frac,
                                                     "scheduler_name": scheduler, "name": name})
         if r.status_code >= 400:
@@ -74,19 +74,19 @@ class KubeClusterClient:
         return p.stdout
 
     def nodes(self) -> list[dict]:
-        items = json.loads(self._kubectl("get", "nodes", "-l", "nn.lab/role=experiment", "-o", "json"))["items"]
+        items = json.loads(self._kubectl("get", "nodes", "-l", "prism.lab/role=experiment", "-o", "json"))["items"]
         return [{"name": i["metadata"]["name"],
-                 "instance_type": (i["metadata"]["labels"].get("nn.lab/instance-type") or i["metadata"]["labels"].get("node.kubernetes.io/instance-type", "unknown")),
+                 "instance_type": (i["metadata"]["labels"].get("prism.lab/instance-type") or i["metadata"]["labels"].get("node.kubernetes.io/instance-type", "unknown")),
                  "cores": float(i["status"]["capacity"]["cpu"]), "signals": {}} for i in items]
 
     def pods(self, node: str | None = None) -> list[dict]:
         sel = ["--field-selector", f"spec.nodeName={node}"] if node else []
-        items = json.loads(self._kubectl("-n", self.ns, "get", "pods", "-l", "nn/workload", *sel, "-o", "json"))["items"]
-        return [{"name": i["metadata"]["name"], "workload": i["metadata"]["labels"]["nn/workload"],
-                 "load_frac": float(i["metadata"]["labels"].get("nn/load-frac", "0.6")),
+        items = json.loads(self._kubectl("-n", self.ns, "get", "pods", "-l", "prism/workload", *sel, "-o", "json"))["items"]
+        return [{"name": i["metadata"]["name"], "workload": i["metadata"]["labels"]["prism/workload"],
+                 "load_frac": float(i["metadata"]["labels"].get("prism/load-frac", "0.6")),
                  "node": i["spec"].get("nodeName"), "status": i["status"].get("phase")} for i in items]
 
-    def create_pod(self, workload: str, load_frac: float = 0.6, scheduler: str = NN_SCHEDULER, name: str | None = None) -> dict:
+    def create_pod(self, workload: str, load_frac: float = 0.6, scheduler: str = PRISM_SCHEDULER, name: str | None = None) -> dict:
         from runner.k8s.catalog import Catalog
         cat = Catalog()
         name = name or f"{workload.replace('@', '-')}-{int(time.time()) % 100000}"
@@ -107,7 +107,7 @@ class KubeClusterClient:
         self._kubectl("-n", self.ns, "delete", "pod", name, "--ignore-not-found")
 
     def reset(self) -> None:
-        self._kubectl("-n", self.ns, "delete", "deploy,pod", "-l", "nn.lab/run=live", "--ignore-not-found")
+        self._kubectl("-n", self.ns, "delete", "deploy,pod", "-l", "prism.lab/run=live", "--ignore-not-found")
 
     def measure(self, name: str) -> dict:
         raise NotImplementedError("outcome measurement on a real cluster is done by the experiment runner in V1")

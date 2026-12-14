@@ -11,9 +11,9 @@ from collections.abc import Callable
 import pandas as pd
 from sqlalchemy import select
 
-from nncore import events
-from nncore.db import session_scope
-from nncore.models import (
+from prism_core import events
+from prism_core.db import session_scope
+from prism_core.models import (
     AbTest,
     Dataset,
     Evaluation,
@@ -25,9 +25,9 @@ from nncore.models import (
     SchedulingDecision,
     Workload,
 )
-from nncore.storage import ObjectStore
+from prism_core.storage import ObjectStore
 
-log = logging.getLogger("nn.worker")
+log = logging.getLogger("prism.worker")
 
 Handler = Callable[[dict, Callable[[], None]], dict]
 
@@ -130,8 +130,8 @@ def load_dataset(uri: str) -> pd.DataFrame:
 
 # ---------------------------------------------------------------------------------- train
 def train(payload: dict, hb) -> dict:
-    from nn_pipeline import bundle
-    from nn_pipeline.train import evaluate, train_final
+    from prism_ml import bundle
+    from prism_ml.train import evaluate, train_final
 
     model_id = uuid.UUID(payload["model_id"])
     with session_scope() as s:
@@ -148,7 +148,7 @@ def train(payload: dict, hb) -> dict:
         hb()
         model, secs = train_final(family, df, feature_level=level, **hp)
         meta = {"model_id": str(model_id), "family": family, "version": version, "dataset_uri": uri, **model.describe()}
-        key = f"models/{family}/v{version}/model.joblib"
+        key = f"models/{family}/{version}/model.joblib"
         art = ObjectStore().put_bytes(key, bundle.dump(model, meta))
         with session_scope() as s:
             m = s.get(Model, model_id)

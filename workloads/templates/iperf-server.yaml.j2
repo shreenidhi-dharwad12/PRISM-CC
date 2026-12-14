@@ -3,9 +3,9 @@ kind: Pod
 metadata:
   name: {{ name }}
   namespace: {{ namespace }}
-  labels: {nn.lab/pod: {{ name }}, nn.lab/kind: helper, nn.lab/run: "{{ run_id }}"}
+  labels: {prism.lab/pod: {{ name }}, prism.lab/kind: helper, prism.lab/run: "{{ run_id }}"}
 spec:
-  nodeSelector: {nn.lab/role: loadgen}
+  nodeSelector: {prism.lab/role: loadgen}
   restartPolicy: Never
   terminationGracePeriodSeconds: 1
   containers:
@@ -19,7 +19,7 @@ kind: Service
 metadata:
   name: {{ name }}
   namespace: {{ namespace }}
-  labels: {nn.lab/run: "{{ run_id }}"}
+  labels: {prism.lab/run: "{{ run_id }}"}
 spec:
-  selector: {nn.lab/pod: {{ name }}}
+  selector: {prism.lab/pod: {{ name }}}
   ports: [{port: 5201, targetPort: 5201}]

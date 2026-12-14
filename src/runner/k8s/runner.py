@@ -1,6 +1,6 @@
 """Executes runs on the cluster and records the results.
 
-Everything for one run is labelled nn.lab/run=<run_id> so cleanup is a single
+Everything for one run is labelled prism.lab/run=<run_id> so cleanup is a single
 `kubectl delete -l`. Prometheus is queried *after* the run (once the last scrape
 has landed) using the timestamps recorded during the run.
 """
@@ -121,11 +121,11 @@ class Runner:
             if self.cat.needs_iperf(app) and iperf is None:
                 iperf = f"ip-{run_id}"
                 self.kube.apply(self.cat.iperf_manifest(iperf, run_id, self.kube.ns))
-                self.kube.wait_pods_ready(f"nn.lab/pod={iperf}")
+                self.kube.wait_pods_ready(f"prism.lab/pod={iperf}")
             self.kube.apply(self.cat.neighbour_manifest(app, n, name, run_id, self.kube.ns, self.node,
                                                         iperf_server=iperf))
         if any(split_key(k)[0] not in self.cat.targets for k in keys):
-            self.kube.wait_pods_ready(f"nn.lab/run={run_id},nn.lab/kind=neighbour", timeout=240)
+            self.kube.wait_pods_ready(f"prism.lab/run={run_id},prism.lab/kind=neighbour", timeout=240)
 
     def node_window(self, start, end):
         return self.prom.node_state(self.node, *_w(start, end))
@@ -216,7 +216,7 @@ class Runner:
             self._sleep(self.t["target_ready_s"])
             job = f"lg-{run_id}"
             self._start_load(app, name, run_id, job, rps, self.t["fp_window_s"] + RATE_W)
-            pod = self.kube.pod_name(f"nn.lab/pod={name}")
+            pod = self.kube.pod_name(f"prism.lab/pod={name}")
             res = self._finish_load(job, self.t["fp_window_s"] + RATE_W)
         finally:
             self.kube.delete_run(run_id)

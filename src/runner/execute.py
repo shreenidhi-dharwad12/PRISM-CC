@@ -7,14 +7,14 @@ from collections.abc import Callable
 
 from sqlalchemy import select
 
-from nncore import events
-from nncore.db import session_scope
-from nncore.models import Experiment, Fingerprint, Run, Workload, now
+from prism_core import events
+from prism_core.db import session_scope
+from prism_core.models import Experiment, Fingerprint, Run, Workload, now
 
 from .backends import Backend, get_backend
 from .plan import PlanIn, expand
 
-log = logging.getLogger("nn.runner")
+log = logging.getLogger("prism.runner")
 
 
 def _capacity(s) -> dict[str, float]:

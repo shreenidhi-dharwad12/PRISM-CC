@@ -2,7 +2,7 @@
 #   targets    - latency-sensitive services we put under load and measure
 #   neighbours - tenants we place next to them
 #
-# "{registry}" is replaced with the value below (or NN_REGISTRY from the environment).
+# "{registry}" is replaced with the value below (or PRISM_REGISTRY from the environment).
 # Set it to wherever you push the images, e.g. ghcr.io/<your-github-user>/nn
 registry: ghcr.io/CHANGE-ME/nn
 image_tag: "0.1"

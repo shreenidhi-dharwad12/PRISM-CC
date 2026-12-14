@@ -28,26 +28,26 @@ from fastapi.responses import PlainTextResponse
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
 from sqlalchemy import select
 
-from nn_pipeline import bundle
-from nn_pipeline import features as F
-from nncore import events
-from nncore import logging as nnlog
-from nncore.db import session_scope
-from nncore.models import Model, SchedulingDecision
-from nncore.settings import get_settings
-from nncore.storage import ObjectStore
+from prism_core import events
+from prism_core import logging as nnlog
+from prism_core.db import session_scope
+from prism_core.models import Model, SchedulingDecision
+from prism_core.settings import get_settings
+from prism_core.storage import ObjectStore
+from prism_ml import bundle
+from prism_ml import features as F
 
 from .sources import State, make_source
 
-log = logging.getLogger("nn.predictor")
+log = logging.getLogger("prism.predictor")
 
-DECISIONS = Counter("nn_extender_decisions_total", "Extender prioritize calls", ["outcome"])
-LATENCY = Histogram("nn_extender_latency_seconds", "Extender prioritize latency",
+DECISIONS = Counter("prism_extender_decisions_total", "Extender prioritize calls", ["outcome"])
+LATENCY = Histogram("prism_extender_latency_seconds", "Extender prioritize latency",
                     buckets=(0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 1, 2))
-MODEL_VERSION = Gauge("nn_predictor_model_info", "Active model", ["model_id", "family", "version"])
-CACHE_HITS = Gauge("nn_predictor_cache_hits", "Cache hits since start")
-CACHE_MISSES = Gauge("nn_predictor_cache_misses", "Cache misses since start")
-QUEUE_DEPTH = Gauge("nn_predictor_decision_queue", "Decision records waiting to be written")
+MODEL_VERSION = Gauge("prism_predictor_model_info", "Active model", ["model_id", "family", "version"])
+CACHE_HITS = Gauge("prism_predictor_cache_hits", "Cache hits since start")
+CACHE_MISSES = Gauge("prism_predictor_cache_misses", "Cache misses since start")
+QUEUE_DEPTH = Gauge("prism_predictor_decision_queue", "Decision records waiting to be written")
 
 NEUTRAL = 5
 
@@ -146,7 +146,7 @@ def create_app(state: State | None = None, start_background: bool = True) -> Fas
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        nnlog.setup(os.environ.get("NN_LOG_LEVEL", "INFO"))
+        nnlog.setup(os.environ.get("PRISM_LOG_LEVEL", "INFO"))
         if start_background:
             writer.start()
 
@@ -245,14 +245,14 @@ def create_app(state: State | None = None, start_background: bool = True) -> Fas
         labels = meta.get("labels") or {}
         nodes = args.get("NodeNames") or args.get("nodenames") or \
             [n["metadata"]["name"] for n in ((args.get("Nodes") or {}).get("items") or [])]
-        workload = labels.get("nn/workload")
+        workload = labels.get("prism/workload")
         try:
-            load_frac = float(labels.get("nn/load-frac", "0.6"))
+            load_frac = float(labels.get("prism/load-frac", "0.6"))
         except ValueError:
             load_frac = 0.6
         cands, reason, mid = [], None, None
         if not workload:
-            reason = "pod has no nn/workload label"
+            reason = "pod has no prism/workload label"
         else:
             try:
                 cands, reason, mid = score_nodes(workload, load_frac, nodes)
@@ -288,7 +288,7 @@ def create_app(state: State | None = None, start_background: bool = True) -> Fas
 
     @app.post("/admin/reload")
     def admin_reload(x_admin_token: str | None = Header(default=None)):
-        expected = os.environ.get("NN_PREDICTOR_ADMIN_TOKEN", get_settings().jwt_secret)
+        expected = os.environ.get("PRISM_PREDICTOR_ADMIN_TOKEN", get_settings().jwt_secret)
         if x_admin_token != expected:
             raise HTTPException(403, "bad admin token")
         try:
@@ -339,4 +339,4 @@ def create_app(state: State | None = None, start_background: bool = True) -> Fas
     return app
 
 
-app = create_app() if os.environ.get("NN_PREDICTOR_AUTOCREATE", "1") == "1" else None
+app = create_app() if os.environ.get("PRISM_PREDICTOR_AUTOCREATE", "1") == "1" else None

@@ -8,7 +8,7 @@ import yaml
 from .schema import fp_key
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
-WORKLOADS = os.environ.get("NN_WORKLOADS_DIR", os.path.join(REPO, "workloads"))
+WORKLOADS = os.environ.get("PRISM_WORKLOADS_DIR", os.path.join(REPO, "workloads"))
 
 
 def _mem_mb(s):
@@ -25,8 +25,8 @@ class Catalog:
         path = path or os.path.join(WORKLOADS, "catalog.yaml")
         with open(path) as f:
             self.raw = yaml.safe_load(f)
-        self.registry = registry or os.environ.get("NN_REGISTRY") or self.raw["registry"]
-        self.tag = tag or os.environ.get("NN_TAG") or str(self.raw.get("image_tag", "0.1"))
+        self.registry = registry or os.environ.get("PRISM_REGISTRY") or self.raw["registry"]
+        self.tag = tag or os.environ.get("PRISM_TAG") or str(self.raw.get("image_tag", "0.1"))
         self.targets = self.raw["targets"]
         self.neighbours = self.raw["neighbours"]
         self.env = jinja2.Environment(  # noqa: S701 - renders YAML, not HTML

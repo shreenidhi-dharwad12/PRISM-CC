@@ -5,15 +5,15 @@ metadata:
   namespace: {{ namespace }}
   labels:
     app.kubernetes.io/name: {{ app }}
-    nn.lab/intensity: "{{ intensity }}"
-    nn.lab/kind: neighbour
-    nn.lab/run: "{{ run_id }}"
-    nn/workload: "{{ app }}@{{ intensity }}"
+    prism.lab/intensity: "{{ intensity }}"
+    prism.lab/kind: neighbour
+    prism.lab/run: "{{ run_id }}"
+    prism/workload: "{{ app }}@{{ intensity }}"
 spec:
 {%- if node_name %}
   nodeName: {{ node_name }}
 {%- else %}
-  nodeSelector: {nn.lab/role: experiment}
+  nodeSelector: {prism.lab/role: experiment}
 {%- endif %}
   restartPolicy: Never
   terminationGracePeriodSeconds: 1

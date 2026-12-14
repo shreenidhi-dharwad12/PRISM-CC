@@ -14,7 +14,7 @@ class KubeError(RuntimeError):
 
 
 class Kube:
-    def __init__(self, namespace="nn-lab", context=None, dry_run=False, verbose=False):
+    def __init__(self, namespace="prism-lab", context=None, dry_run=False, verbose=False):
         self.ns = namespace
         self.context = context
         self.dry_run = dry_run
@@ -46,12 +46,12 @@ class Kube:
 
     def delete_run(self, run_id, wait=True):
         """Delete everything labelled with this run id."""
-        self.run(["-n", self.ns, "delete", "deploy,pod,svc,job", "-l", f"nn.lab/run={run_id}",
+        self.run(["-n", self.ns, "delete", "deploy,pod,svc,job", "-l", f"prism.lab/run={run_id}",
                   "--ignore-not-found", f"--wait={'true' if wait else 'false'}",
                   "--grace-period=1"], check=False, timeout=180)
 
     def delete_all(self):
-        self.run(["-n", self.ns, "delete", "deploy,pod,svc,job", "-l", "nn.lab/run",
+        self.run(["-n", self.ns, "delete", "deploy,pod,svc,job", "-l", "prism.lab/run",
                   "--ignore-not-found", "--grace-period=1"], check=False, timeout=300)
 
     # ---- waiting ------------------------------------------------------------------
@@ -103,7 +103,7 @@ class Kube:
         return out.strip() or None
 
     def nodes(self, role):
-        out = self.run(["get", "nodes", "-l", f"nn.lab/role={role}", "-o", "jsonpath={.items[*].metadata.name}"])
+        out = self.run(["get", "nodes", "-l", f"prism.lab/role={role}", "-o", "jsonpath={.items[*].metadata.name}"])
         return out.split()
 
     def configmap_from_file(self, name, namespace, key, path):

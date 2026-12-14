@@ -13,11 +13,11 @@ import time
 import httpx
 from sqlalchemy import select
 
-from nncore.db import session_scope
-from nncore.models import Fingerprint, Workload
-from nncore.settings import get_settings
+from prism_core.db import session_scope
+from prism_core.models import Fingerprint, Workload
+from prism_core.settings import get_settings
 
-log = logging.getLogger("nn.predictor")
+log = logging.getLogger("prism.predictor")
 
 PODS_TTL, SIGNALS_TTL, SIGNALS_MAX_AGE, FP_TTL = 5.0, 10.0, 60.0, 60.0
 
@@ -78,7 +78,7 @@ class SimSource(ClusterSource):
 
 
 class KubeSource(ClusterSource):
-    """Real cluster: pods from the API server (label nn/workload), signals from Prometheus."""
+    """Real cluster: pods from the API server (label prism/workload), signals from Prometheus."""
 
     def __init__(self, prometheus_url: str):
         from kubernetes import client, config
@@ -92,20 +92,20 @@ class KubeSource(ClusterSource):
 
     def all_nodes(self) -> dict[str, dict]:
         out = {}
-        for n in self.v1.list_node(label_selector="nn.lab/role=experiment").items:
+        for n in self.v1.list_node(label_selector="prism.lab/role=experiment").items:
             labels = n.metadata.labels or {}
             cap = n.status.capacity
             mem_kib = float(str(cap.get("memory", "8Gi")).rstrip("Ki") or 0) if str(cap.get("memory", "")).endswith("Ki") else 8 * 1024 * 1024
             sig = self.prom.node_state_now(n.metadata.name)
-            out[n.metadata.name] = {"name": n.metadata.name, "instance_type": labels.get("nn.lab/instance-type") or labels.get("node.kubernetes.io/instance-type", "unknown"),
+            out[n.metadata.name] = {"name": n.metadata.name, "instance_type": labels.get("prism.lab/instance-type") or labels.get("node.kubernetes.io/instance-type", "unknown"),
                                     "cores": float(cap.get("cpu", 2)), "mem_gb": mem_kib / 1024 / 1024,
                                     "signals": {k: (0.0 if v != v else v) for k, v in sig.items()}}
         return out
 
     def all_pods(self) -> list[dict]:
-        pods = self.v1.list_pod_for_all_namespaces(label_selector="nn/workload", field_selector="status.phase=Running").items
-        return [{"name": p.metadata.name, "workload": p.metadata.labels["nn/workload"],
-                 "load_frac": float(p.metadata.labels.get("nn/load-frac", "0.6")), "node": p.spec.node_name} for p in pods]
+        pods = self.v1.list_pod_for_all_namespaces(label_selector="prism/workload", field_selector="status.phase=Running").items
+        return [{"name": p.metadata.name, "workload": p.metadata.labels["prism/workload"],
+                 "load_frac": float(p.metadata.labels.get("prism/load-frac", "0.6")), "node": p.spec.node_name} for p in pods]
 
 
 class State:
