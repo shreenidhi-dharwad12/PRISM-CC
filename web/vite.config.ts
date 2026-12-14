@@ -13,6 +13,6 @@ export default defineConfig({
     port: 8080,
     proxy: { "/api": { target: process.env.VITE_API_PROXY ?? "http://localhost:8000", ws: true, changeOrigin: true } },
   },
-  build: { rollupOptions: { output: { manualChunks: { echarts: ["echarts"], react: ["react", "react-dom", "react-router-dom", "@tanstack/react-query"] } } }, chunkSizeWarningLimit: 1200 },
+  build: { chunkSizeWarningLimit: 1200 },
   test: { environment: "jsdom", globals: true, setupFiles: ["./src/test-setup.ts"] },
 } as any);

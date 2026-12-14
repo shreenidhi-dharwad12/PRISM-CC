@@ -65,7 +65,8 @@ class RunSpec:
 
     @property
     def run_id(self) -> str:   # DNS-safe id for Kubernetes object names
-        return "r" + hashlib.sha1(self.key.encode(), usedforsecurity=False).hexdigest()[:10]
+        # Non-cryptographic identifier; preserve existing experiment IDs.
+        return "r" + hashlib.sha1(self.key.encode(), usedforsecurity=False).hexdigest()[:10]  # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1
 
     @property
     def pattern(self) -> str:

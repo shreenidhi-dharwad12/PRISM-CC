@@ -4,10 +4,14 @@
 #   predictor  uvicorn predictor.main:app
 #   simcluster uvicorn simcluster.service:app   (local simulation only)
 FROM python:3.12-slim AS base
-ARG TARGETARCH=amd64
+ARG TARGETARCH
+ARG KUBECTL_VERSION=v1.32.13
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PYTHONPATH=/app/src
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 curl \
- && curl -fsSLo /usr/local/bin/kubectl "https://dl.k8s.io/release/v1.31.4/bin/linux/${TARGETARCH}/kubectl" \
+ && curl -fsSLo /usr/local/bin/kubectl "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${TARGETARCH}/kubectl" \
+ && curl -fsSLo /tmp/kubectl.sha256 "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${TARGETARCH}/kubectl.sha256" \
+ && echo "$(cat /tmp/kubectl.sha256)  /usr/local/bin/kubectl" | sha256sum -c - \
+ && rm /tmp/kubectl.sha256 \
  && chmod +x /usr/local/bin/kubectl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY requirements.txt .

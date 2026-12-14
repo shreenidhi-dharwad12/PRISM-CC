@@ -29,7 +29,8 @@ class Catalog:
         self.tag = tag or os.environ.get("PRISM_TAG") or str(self.raw.get("image_tag", "0.1"))
         self.targets = self.raw["targets"]
         self.neighbours = self.raw["neighbours"]
-        self.env = jinja2.Environment(  # noqa: S701 - renders YAML, not HTML
+        # YAML manifests require YAML-safe values, not HTML escaping.
+        self.env = jinja2.Environment(  # noqa: S701  # nosemgrep: python.jinja2.security.audit.missing-autoescape-disabled.missing-autoescape-disabled
             loader=jinja2.FileSystemLoader(os.path.join(WORKLOADS, "templates")),
             undefined=jinja2.StrictUndefined,
             keep_trailing_newline=True,

@@ -23,7 +23,7 @@ resource "aws_instance" "control" {
   vpc_security_group_ids = [aws_security_group.cluster.id, aws_security_group.web.id]
   iam_instance_profile   = local.instance_profile
   user_data = templatefile("${path.module}/templates/k3s-server.sh.tpl", {
-    k3s_version = var.k3s_version, token = random_password.k3s_token.result, node_name = "control",
+    k3s_version   = var.k3s_version, token = random_password.k3s_token.result, node_name = "control",
     instance_type = var.instance_types["control"]
   })
   metadata_options {
@@ -46,7 +46,7 @@ resource "aws_instance" "agent" {
   iam_instance_profile   = local.instance_profile
   user_data = templatefile("${path.module}/templates/k3s-agent.sh.tpl", {
     k3s_version = var.k3s_version, token = random_password.k3s_token.result, server_ip = aws_instance.control.private_ip,
-    node_name = each.key, role = each.value, instance_type = var.instance_types[each.key]
+    node_name   = each.key, role = each.value, instance_type = var.instance_types[each.key]
   })
   metadata_options {
     http_tokens = "required"

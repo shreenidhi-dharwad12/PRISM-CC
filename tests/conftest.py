@@ -1,3 +1,5 @@
+import secrets
+
 """Test setup: a real PostgreSQL database (PRISM_TEST_DATABASE_URL) and S3 mocked in-process by moto."""
 import os
 
@@ -5,7 +7,7 @@ os.environ.setdefault("PRISM_TEST_DATABASE_URL", "postgresql+psycopg://prism:pri
 os.environ["PRISM_DATABASE_URL"] = os.environ["PRISM_TEST_DATABASE_URL"]
 os.environ.update({"AWS_ACCESS_KEY_ID": "test", "AWS_SECRET_ACCESS_KEY": "test", "AWS_DEFAULT_REGION": "us-east-1",
                    "PRISM_S3_BUCKET": "prism-test", "PRISM_S3_ENDPOINT": "", "PRISM_CLUSTER_BACKEND": "sim",
-                   "PRISM_JWT_SECRET": "test-secret-0123456789abcdef0123456789", "PRISM_ADMIN_EMAIL": "admin@prism.local",
+                   "PRISM_JWT_SECRET": secrets.token_urlsafe(48), "PRISM_ADMIN_EMAIL": "admin@prism.local",
                    "PRISM_ADMIN_PASSWORD": "admin-pass-123", "PRISM_DISABLE_EVENTS": "1", "PRISM_PREDICTOR_AUTOCREATE": "0",
                    "PRISM_SIMCLUSTER_AUTOCREATE": "0", "PRISM_PREDICTOR_URL": "http://127.0.0.1:9", "PRISM_SIM_SECONDS_PER_RUN": "0"})
 
