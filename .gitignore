@@ -9,3 +9,6 @@ infra/terraform/**/.terraform/
 *.tfplan
 .pytest_cache/
 docs/screenshots/*.tmp.png
+
+.DS_Store
+*.tsbuildinfo
