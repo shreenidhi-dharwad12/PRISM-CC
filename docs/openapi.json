@@ -1,7 +1,7 @@
 {
  "openapi": "3.1.0",
  "info": {
-  "title": "Noisy-Neighbour Scheduler - control plane API",
+  "title": "PRISM - control plane API",
   "description": "Interference-aware scheduling for multi-tenant Kubernetes. All endpoints except /healthz, /readyz and /auth/login need a Bearer token.",
   "version": "1.0.0"
  },
@@ -1059,6 +1059,76 @@
     }
    }
   },
+  "/api/v1/runs/heatmap": {
+   "get": {
+    "tags": [
+     "runs"
+    ],
+    "summary": "Runs Heatmap",
+    "description": "Mean measured slowdown for every (target, neighbour mix) pair: the interference matrix.",
+    "operationId": "runs_heatmap_api_v1_runs_heatmap_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "experiment_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Experiment Id"
+      }
+     },
+     {
+      "name": "node",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Node"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/runs/summary": {
    "get": {
     "tags": [
@@ -2038,6 +2108,26 @@
      }
     ]
    }
+  },
+  "/api/v1/meta": {
+   "get": {
+    "tags": [
+     "meta"
+    ],
+    "summary": "Meta",
+    "description": "Public facts the login page needs (no secrets).",
+    "operationId": "meta_api_v1_meta_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
   }
  },
  "components": {
@@ -2847,11 +2937,11 @@
      "scheduler": {
       "type": "string",
       "enum": [
-       "noisy-neighbour-scheduler",
+       "prism-scheduler",
        "default-scheduler"
       ],
       "title": "Scheduler",
-      "default": "noisy-neighbour-scheduler"
+      "default": "prism-scheduler"
      },
      "name": {
       "anyOf": [

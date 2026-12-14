@@ -4,6 +4,6 @@ kind: Application
 metadata: {name: root, namespace: argocd}
 spec:
   project: default
-  source: {repoURL: https://github.com/vaishnavi-212/PRISM.git, targetRevision: main, path: deploy/argocd/apps}
+  source: {repoURL: https://github.com/CHANGE-ME/prism-scheduler.git, targetRevision: main, path: deploy/argocd/apps}
   destination: {server: https://kubernetes.default.svc, namespace: argocd}
   syncPolicy: {automated: {prune: true, selfHeal: true}}

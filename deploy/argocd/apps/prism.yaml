@@ -5,7 +5,7 @@ kind: Application
 metadata: {name: prism, namespace: argocd, annotations: {argocd.argoproj.io/sync-wave: "0"}}
 spec:
   project: default
-  source: {repoURL: https://github.com/vaishnavi-212/PRISM.git, targetRevision: main, path: deploy/k8s}
+  source: {repoURL: https://github.com/CHANGE-ME/prism-scheduler.git, targetRevision: main, path: deploy/k8s}
   destination: {server: https://kubernetes.default.svc}
   syncPolicy:
     automated: {prune: true, selfHeal: true}
