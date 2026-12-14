@@ -15,8 +15,8 @@ from sqlalchemy import text
 
 from .db import engine, raw_psycopg_dsn
 
-CHANNEL = "nn_events"
-log = logging.getLogger("nn.events")
+CHANNEL = "prism_events"
+log = logging.getLogger("prism.events")
 
 
 def publish(kind: str, payload: dict | None = None) -> None:
@@ -34,7 +34,7 @@ class Listener(threading.Thread):
     """Background thread that calls `on_event(dict)` for every notification."""
 
     def __init__(self, on_event: Callable[[dict], None]):
-        super().__init__(daemon=True, name="nn-events-listener")
+        super().__init__(daemon=True, name="prism-events-listener")
         self.on_event = on_event
         self._stop = threading.Event()
 

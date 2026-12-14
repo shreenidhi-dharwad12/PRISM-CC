@@ -9,9 +9,9 @@ from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
-from nncore import events
-from nncore.db import SessionLocal
-from nncore.models import AuditLog, Job, User
+from prism_core import events
+from prism_core.db import SessionLocal
+from prism_core.models import AuditLog, Job, User
 
 from .launcher import launch
 from .security import decode_access_token

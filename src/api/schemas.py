@@ -193,7 +193,7 @@ class DecisionOut(BaseModel):
 class PodIn(BaseModel):
     workload: str = Field(max_length=120)
     load_frac: float = Field(default=0.6, ge=0.05, le=1.0)
-    scheduler: Literal["noisy-neighbour-scheduler", "default-scheduler"] = "noisy-neighbour-scheduler"
+    scheduler: Literal["prism-scheduler", "default-scheduler"] = "prism-scheduler"
     name: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9\-]{0,60}$")
 
 

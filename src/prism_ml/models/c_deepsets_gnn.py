@@ -18,7 +18,7 @@ from torch import nn
 from .. import features as F
 from .base import InterferenceModel
 
-torch.set_num_threads(int(__import__("os").environ.get("NN_TORCH_THREADS", "1")))
+torch.set_num_threads(int(__import__("os").environ.get("PRISM_TORCH_THREADS", "1")))
 
 
 def _safe_sd(sd: np.ndarray) -> np.ndarray:

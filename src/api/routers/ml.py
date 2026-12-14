@@ -11,18 +11,19 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from evaluation.cluster_client import cluster_client
-from nn_pipeline.models import NAMES
-from nncore import events
-from nncore.models import AbTest, Dataset, Evaluation, Model, PlacementOutcome, SchedulingDecision, User, Workload
-from nncore.settings import get_settings
-from nncore.storage import ObjectStore
+from prism_core import events
+from prism_core.models import AbTest, Dataset, Evaluation, Model, PlacementOutcome, SchedulingDecision, User, Workload
+from prism_core.settings import get_settings
+from prism_core.storage import ObjectStore
+from prism_ml.conformal import PageHinkley
+from prism_ml.models import NAMES
 
 from ..deps import audit, enqueue, get_db, researcher, viewer
 from ..pagination import paginate
 from ..schemas import AbTestIn, DecisionOut, ModelOut, PodIn, TrainIn
 
 router = APIRouter()
-log = logging.getLogger("nn.api.models")
+log = logging.getLogger("prism.api.models")
 
 
 # ---------------------------------------------------------------------------------- models
@@ -240,6 +241,27 @@ def overview(db: Session = Depends(get_db), _: User = Depends(viewer)):
                       .where(PlacementOutcome.predicted_upper.is_not(None))).all()
     active = db.scalar(select(Model).where(Model.is_active.is_(True)))
     last_ab = db.scalar(select(AbTest).where(AbTest.status == "done").order_by(AbTest.created_at.desc()))
+    # activity: decisions per 2-minute bucket over the last hour (for the sparkline)
+    buckets = [0] * 30
+    now_ts = datetime.now(UTC)
+    for d in decs:
+        i = int((now_ts - d.at).total_seconds() // 120)
+        if 0 <= i < 30:
+            buckets[29 - i] += 1
+    # drift: Page-Hinkley on residuals (measured - predicted mean) of the active model's placements, oldest first
+    drift = {"n": 0, "alarm": False, "statistic": 0.0, "threshold": 1.0, "mean_residual": None}
+    if active:
+        res = db.execute(select(PlacementOutcome.observed_slowdown, PlacementOutcome.predicted_slowdown)
+                         .join(SchedulingDecision, SchedulingDecision.id == PlacementOutcome.decision_id)
+                         .where(SchedulingDecision.model_id == active.id, PlacementOutcome.predicted_slowdown.is_not(None))
+                         .order_by(PlacementOutcome.measured_at)).all()
+        ph = PageHinkley(delta=0.02, threshold=1.0, min_samples=10)
+        alarm = False
+        for obs, pred in res:
+            alarm = ph.update(obs - pred) or alarm
+        st = ph.state()
+        drift = {"n": st["n"], "alarm": alarm, "statistic": round(st["statistic"], 4), "threshold": st["threshold"],
+                 "mean_residual": round(st["mean"], 4) if st["n"] else None}
     return {
         "active_model": {"id": str(active.id), "family": active.family, "name": active.name, "version": active.version} if active else None,
         "decisions_last_hour": len(decs),
@@ -248,6 +270,8 @@ def overview(db: Session = Depends(get_db), _: User = Depends(viewer)):
         "extender_p95_ms": lat[int(0.95 * (len(lat) - 1))] if lat else None,
         "interval_coverage": (sum(o <= u for o, u in outs) / len(outs)) if outs else None,
         "outcomes_measured": len(outs),
+        "activity": buckets,
+        "drift": drift,
         "last_ab": {"name": last_ab.name, **(last_ab.results.get("summary") or {})} if last_ab else None,
         "counts": {k: db.scalar(select(func.count()).select_from(t)) for k, t in
                    (("workloads", Workload), ("models", Model), ("datasets", Dataset), ("decisions", SchedulingDecision))},

@@ -8,9 +8,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from nncore import events
-from nncore.models import Dataset, Experiment, Fingerprint, Run, User, Workload
-from nncore.storage import ObjectStore
+from prism_core import events
+from prism_core.models import Dataset, Experiment, Fingerprint, Run, User, Workload
+from prism_core.storage import ObjectStore
 from runner.plan import expand, plan_hash
 
 from ..deps import audit, enqueue, get_db, researcher, viewer
@@ -159,6 +159,26 @@ def list_runs(experiment_id: uuid.UUID | None = None, target: str | None = None,
     return {"items": items, "next_cursor": nxt}
 
 
+@router.get("/runs/heatmap", tags=["runs"])
+def runs_heatmap(experiment_id: uuid.UUID | None = None, node: str | None = None, db: Session = Depends(get_db),
+                 _: User = Depends(viewer)):
+    """Mean measured slowdown for every (target, neighbour mix) pair: the interference matrix."""
+    q = (select(Workload.name, Run.neighbours, func.avg(Run.slowdown), func.count())
+         .join(Workload, Workload.id == Run.target_id).where(Run.kind == "coloc", Run.status == "ok"))
+    if experiment_id:
+        q = q.where(Run.experiment_id == experiment_id)
+    if node:
+        q = q.where(Run.node == node)
+    q = q.group_by(Workload.name, Run.neighbours)
+    cells = [{"target": t, "mix": " + ".join(nb), "slowdown": round(float(m), 4), "runs": c} for t, nb, m, c in db.execute(q)]
+    targets = sorted({c["target"] for c in cells})
+    mix_mean = {}
+    for c in cells:
+        mix_mean.setdefault(c["mix"], []).append(c["slowdown"])
+    mixes = sorted(mix_mean, key=lambda m: sum(mix_mean[m]) / len(mix_mean[m]))
+    return {"targets": targets, "mixes": mixes, "cells": cells}
+
+
 @router.get("/runs/summary", tags=["runs"])
 def runs_summary(experiment_id: uuid.UUID | None = None, db: Session = Depends(get_db), _: User = Depends(viewer)):
     q = (select(Workload.name, Run.node, func.count(), func.avg(Run.slowdown), func.max(Run.slowdown))
@@ -192,7 +212,7 @@ def create_dataset(body: DatasetIn, db: Session = Depends(get_db), user: User = 
         if e.done_runs == 0:
             raise HTTPException(422, f"experiment {e.name} has no completed runs")
     n = db.scalar(select(func.count()).select_from(Dataset)) or 0
-    version = body.version or f"v{n + 1}-{datetime.now(UTC):%Y%m%d%H%M%S}"
+    version = body.version or f"ds{n + 1}-{datetime.now(UTC):%Y%m%d-%H%M%S}"
     if db.scalar(select(Dataset).where(Dataset.version == version)):
         raise HTTPException(409, "dataset version exists (versions are immutable)")
     ds = Dataset(version=version, experiment_ids=[str(x) for x in body.experiment_ids], created_by=user.id)

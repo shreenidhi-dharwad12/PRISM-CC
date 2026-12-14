@@ -1,11 +1,11 @@
-"""Alembic environment: the database URL comes from NN_DATABASE_URL."""
+"""Alembic environment: the database URL comes from PRISM_DATABASE_URL."""
 from logging.config import fileConfig
 
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-from nncore.models import Base
-from nncore.settings import get_settings
+from prism_core.models import Base
+from prism_core.settings import get_settings
 
 config = context.config
 if config.config_file_name is not None:

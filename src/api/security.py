@@ -12,7 +12,7 @@ import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
 
-from nncore.settings import get_settings
+from prism_core.settings import get_settings
 
 _ph = PasswordHasher()   # argon2id with library defaults (memory-hard)
 ALGO = "HS256"

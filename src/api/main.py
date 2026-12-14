@@ -17,18 +17,18 @@ from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_
 from sqlalchemy import text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from nncore import events
-from nncore import logging as nnlog
-from nncore.db import engine
-from nncore.settings import get_settings
-from nncore.storage import ObjectStore
+from prism_core import events
+from prism_core import logging as nnlog
+from prism_core.db import engine
+from prism_core.settings import get_settings
+from prism_core.storage import ObjectStore
 
 from .routers import core, lab, ml
 from .security import decode_access_token
 
-log = logging.getLogger("nn.api")
-REQS = Counter("nn_api_requests_total", "API requests", ["method", "route", "status"])
-LAT = Histogram("nn_api_request_seconds", "API latency", ["route"], buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5))
+log = logging.getLogger("prism.api")
+REQS = Counter("prism_api_requests_total", "API requests", ["method", "route", "status"])
+LAT = Histogram("prism_api_request_seconds", "API latency", ["route"], buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5))
 
 
 class Hub:
@@ -75,14 +75,14 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        nnlog.setup(os.environ.get("NN_LOG_LEVEL", "INFO"))
-        if os.environ.get("NN_DISABLE_EVENTS") != "1":
+        nnlog.setup(os.environ.get("PRISM_LOG_LEVEL", "INFO"))
+        if os.environ.get("PRISM_DISABLE_EVENTS") != "1":
             hub.start(asyncio.get_running_loop())
         yield
         hub.stop()
 
     s = get_settings()
-    app = FastAPI(title="Noisy-Neighbour Scheduler - control plane API", version="1.0.0",
+    app = FastAPI(title="PRISM - control plane API", version="1.0.0",
                   description="Interference-aware scheduling for multi-tenant Kubernetes. All endpoints except "
                               "/healthz, /readyz and /auth/login need a Bearer token.",
                   openapi_url="/api/v1/openapi.json", docs_url="/api/v1/docs", redoc_url=None, lifespan=lifespan)
@@ -151,6 +151,14 @@ def create_app() -> FastAPI:
             pass
         finally:
             hub.clients.discard(ws)
+
+    @app.get("/api/v1/meta", tags=["meta"])
+    def meta():
+        """Public facts the login page needs (no secrets)."""
+        st = get_settings()
+        return {"name": "PRISM", "full_name": "Predictive Interference-aware Scheduling for Multi-tenant clusters",
+                "env": st.env, "cluster_backend": st.cluster_backend,
+                "demo_accounts": st.env in ("local", "compose")}
 
     @app.get("/healthz", include_in_schema=False)
     def healthz():

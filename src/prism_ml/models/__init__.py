@@ -1,4 +1,4 @@
-"""Model families. All implement nn_pipeline.models.base.InterferenceModel."""
+"""Model families. All implement prism_ml.models.base.InterferenceModel."""
 from .a_sensitivity import SensitivityPressure
 from .b_lgbm import LightGBMQuantile
 from .c_deepsets_gnn import DeepSetsGNN

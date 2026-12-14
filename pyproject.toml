@@ -1,5 +1,5 @@
 [project]
-name = "noisy-neighbour-scheduler"
+name = "prism-scheduler"
 version = "1.0.0"
 description = "Workload interference prediction and interference-aware scheduling for multi-tenant Kubernetes"
 requires-python = ">=3.11"

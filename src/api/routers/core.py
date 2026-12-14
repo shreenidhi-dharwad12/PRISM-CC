@@ -8,8 +8,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from nncore.models import AuditLog, Job, RefreshToken, User
-from nncore.settings import get_settings
+from prism_core.models import AuditLog, Job, RefreshToken, User
+from prism_core.settings import get_settings
 
 from ..deps import admin, audit, client_ip, current_user, get_db, viewer
 from ..pagination import paginate
